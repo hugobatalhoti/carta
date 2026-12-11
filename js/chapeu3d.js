@@ -314,11 +314,15 @@
   /* ele fica fixo; um toque ainda arranca um resmungo */
   canvas.addEventListener("click", () => cutucoes.forEach((f) => f()));
 
+  /* 15 MB: baixa quando a pessoa chega perto ou quando o resto da carga já acabou (evento "carga-livre") */
+  let pedido = false;
+  const baixar = () => { if (pedido) return; pedido = true; carregar().catch((err) => console.error("chapéu 3D:", err)); };
   new IntersectionObserver(([e], o) => {
     if (!e.isIntersecting) return;
     o.disconnect();
-    carregar().catch((err) => console.error("chapéu 3D:", err));
+    baixar();
   }, { rootMargin: "400% 0px" }).observe(secao);
+  addEventListener("carga-livre", baixar, { once: true });
   new IntersectionObserver(([e]) => { visivel = e.isIntersecting; acordar(); }).observe(palco);
   new ResizeObserver(() => { medir(); ultima = ""; acordar(); }).observe(palco);
 })();

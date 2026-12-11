@@ -64,12 +64,7 @@
       [[20, 14], [44, 4]].forEach(([recuo, largura]) => { g.lineWidth = largura; contorno(g, recuo); g.stroke(); });
       if (emblema) {
         const cx = L / 2, cy = 610, r = 268;
-        g.save();
-        g.shadowColor = "rgba(0,0,0,.45)";
-        g.shadowBlur = 26;
-        g.shadowOffsetY = 10;
         g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
-        g.restore();
         g.save();
         g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
         g.drawImage(emblema, cx - r - 4, cy - r - 4, r * 2 + 8, r * 2 + 8);
@@ -104,7 +99,8 @@
         z += r * (1.0 - cos(a));
         alto = fim + r * sin(a);
       }
-      return vec3(x + d.x, alto + d.y, z + d.z);
+      // o tecido tem um limite de quanto pode ir para os lados, para baixo e para a frente: nunca sai do quadro
+      return vec3(x + clamp(d.x, -0.12, 0.12), alto + clamp(d.y, -0.05, 0.06), clamp(z + d.z, -0.3, 0.2));
     }
     void main() {
       // a sombra na parede é o mesmo pano, um pouco maior, para a borda ficar macia
@@ -113,7 +109,8 @@
       pos = pano(q);
       rolo = max(0.0, q.y - abre);
       float k = 1.0 / (1.0 - pos.z * 0.4);
-      gl_Position = vec4((pos.x * k + sombra * 0.085) * 2.0 / 1.4, 1.0 - 2.0 * (pos.y * k + sombra * 0.07) / (H * 1.05), -pos.z * 0.5, 1.0);
+      // margem segura: a tela de desenho é 8,6% mais alta e mais larga que o pano, então ele balança sem encostar na borda
+      gl_Position = vec4((pos.x * k + sombra * 0.085) * 2.0 / 1.52, 1.0 - 2.0 * (pos.y * k + sombra * 0.07) / (H * 1.14), -pos.z * 0.5, 1.0);
     }`;
   const FRAG = `#version 300 es
     precision highp float;
@@ -337,11 +334,7 @@
       gl.uniform1f(u.abre, abre);
       gl.uniform1f(u.forca, forca);
       gl.uniform1f(u.onde, onde);
-      // primeiro a sombra, sem marcar profundidade; depois o pano
-      gl.uniform1f(u.sombra, 1);
-      gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
-      gl.depthMask(true);
+      // sem a sombra chapada na parede: só o pano (a luz das velas está no CSS)
       gl.uniform1f(u.sombra, 0);
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
       if (parado) { rodando = false; return; }
@@ -366,9 +359,6 @@
             m.vy += ((cy - m.y) / dt - m.vy) * 0.5;
           }
           m.x = cx; m.y = cy; m.t = agora; m.vivo = true;
-          // o pano balançou com força: um sopro de vento, mais forte quanto mais rápido o gesto
-          const rapido = Math.hypot(m.vx, m.vy);
-          if (window.Sons && rapido > 1.1) window.Sons.tocar("bandeira", { vol: Math.min(1, rapido / 2.6) });
         }
       });
       canvas.addEventListener("pointerleave", () => { dentro = false; xAntes = null; if (sim) sim.mouse.vivo = false; });

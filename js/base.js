@@ -33,17 +33,43 @@ window.Carta = (function () {
     }
     if (!vistos.has(total - 1)) ordem.push(total - 1);
 
+    // quantos quadros baixam ao mesmo tempo: só o primeiro (a hero) com a rede toda, nenhum durante a introdução, 4 depois
+    let limite = 1, baixando = 0, fila = [];
+    const voando = new Set();
+
+    /* o próximo a baixar: se a pessoa já andou, os que estão logo à frente dela; senão, a ordem geral (de 8 em 8, depois mais fino) */
+    function proximoBaixar() {
+      if (centro > 0) {
+        for (let d = 0; d <= 40; d++) {
+          const a = centro + d * sentido, b = centro - d * sentido;
+          if (a >= 0 && a < total && !arquivos[a] && !voando.has(a)) return a;
+          if (d <= 4 && b >= 0 && b < total && !arquivos[b] && !voando.has(b)) return b;
+        }
+      }
+      while (fila.length) {
+        const i = fila.shift();
+        if (!arquivos[i] && !voando.has(i)) return i;
+      }
+      return -1;
+    }
+
     function carregar(minimo) {
       if (iniciada) return Promise.resolve();
       iniciada = true;
-      const fila = ordem.slice();
+      fila = ordem.slice();
       let chegou = 0, avisar;
       const primeiros = new Promise((ok) => { avisar = ok; });
       const operario = async () => {
-        while (fila.length) {
-          const i = fila.shift();
-          try { arquivos[i] = await blob(nome(i)); } catch (e) { console.error(e); continue; }
-          if (++chegou === Math.min(minimo || 1, total)) avisar();
+        for (;;) {
+          if (baixando >= limite) { await new Promise((r) => setTimeout(r, 150)); continue; }
+          const i = proximoBaixar();
+          if (i < 0) return;
+          voando.add(i);
+          baixando++;
+          try { arquivos[i] = await blob(nome(i)); } catch (e) { console.error(e); voando.delete(i); baixando--; continue; }
+          voando.delete(i);
+          baixando--;
+          if (++chegou === Math.min(minimo || 1, total)) { avisar(); limite = 0; }
           bombear();
         }
       };
@@ -111,7 +137,7 @@ window.Carta = (function () {
       return null;
     }
 
-    return { carregar, ir, quadro, tem: (i) => prontos.has(i), aoMudar: (f) => { aoMudar = f; } };
+    return { carregar, liberar: (n) => { limite = n; }, ir, quadro, tem: (i) => prontos.has(i), aoMudar: (f) => { aoMudar = f; } };
   }
 
   /* Canvas que cobre o palco sem esticar além da resolução do quadro.

@@ -50,6 +50,8 @@
     capa.classList.remove("fora");
     if (lenis) lenis.start();
     inicioHero = performance.now();
+    if (pos3d) pos3d();
+    quadros && quadros.liberar && quadros.liberar(4);
   }
   let inicioHero = 0;
 
@@ -139,9 +141,8 @@
 
   /* ---------- carga ---------- */
 
-  const mapa = Mapa(canvasMapa, palco);
-  const folder = mapa && Folder(mapa.gl, palco);
-  const gazeta = mapa && Jornal(mapa.gl, palco, folder);
+  // mapa, folder e jornal (peças 3D pesadas) só são criados e carregados depois da introdução
+  let mapa = null, folder = null, gazeta = null, mapaPronto = false, pos3d = null;
   const dissolver = Dissolver($(".dissolver"), palco, [capa]);
   // onde a carta fica enquanto a interface está na frente
   const hero = { s: 1, dy: 0, cx: 0, cy: 0 };
@@ -149,12 +150,14 @@
   let meta, quadros, tela, marcas, gatilho, ROTEIRO_Q;
   let encAtual = 1, desceAtual = 0;
   const estado = { p: 0 };
-  let mostraQ = 0, desenhado = "", chaveCena = "", pronta3d = false, ultimo = 0;
+  let mostraQ = 0, desenhado = "", chaveCena = "", pronta3d = false, ultimo = 0, temVideo = false;
 
   // onde cada parte termina, em alturas de tela de scroll
   const PARTE = { capa: 0.6, carta: 3.8, entrada: 3.95, mergulho: 4.7, abre: 6.6, mapa: 9.0 };
   const SAIDA = 0.08;                // um respiro no escuro antes do corredor
   const TOTAL = PARTE.mapa + Jornal.duracao + SAIDA;
+  // a página já ocupa a altura final antes de o GSAP prender o palco: nada de baixo parece "perto" e carrega cedo demais
+  abertura.style.setProperty("--total", TOTAL.toFixed(3));
 
   const passo = (v) => { barra.style.transform = `scaleX(${v})`; };
 
@@ -167,27 +170,56 @@
     quadros = Sequencia({ nome: nomeQ, total: meta.quadros.total, atras: formato === "m" ? 8 : 10, frente: formato === "m" ? 26 : 36, fora: tela });
     quadros.aoMudar(() => { desenhado = ""; });
     passo(0.15);
+    // só o essencial antes de mostrar a hero: o primeiro quadro, a fonte e, se chegar a tempo, o vídeo
+    await quadros.carregar(1);
+    passo(0.5);
+    quadros.ir(0);
+    // o vídeo só começa a baixar depois do essencial, para não disputar a rede com ele
     video.src = `assets/video/intro-${formato}.mp4`;
     const videoPronto = new Promise((ok) => {
-      video.addEventListener("canplaythrough", ok, { once: true });
-      video.addEventListener("error", ok, { once: true });
-      setTimeout(ok, 6000);
+      video.addEventListener("canplaythrough", () => ok(true), { once: true });
+      video.addEventListener("error", () => ok(false), { once: true });
     });
-    await quadros.carregar(30);
     passo(0.6);
-    quadros.ir(0);
-    await videoPronto;
-    await document.fonts.ready;
-    passo(0.75);
-    // mapa e jornal ficam prontos antes de a introdução começar
-    if (mapa) {
-      const tres = mapa.carregar()
-        .then(() => Promise.all([folder.carregar(), gazeta.carregar()]))
-        .then(() => { pronta3d = true; chaveCena = ""; if (tela) { medir(); aquecer(); } })
-        .catch((e) => console.error(e));
-      await Promise.race([tres, new Promise((ok) => setTimeout(ok, 15000))]);
-    }
+    await Promise.race([document.fonts.ready, new Promise((ok) => setTimeout(ok, 900))]);
+    passo(0.85);
+    // o vídeo tem até 2,5 s (contados desde a abertura da página); se não chegar, a hero aparece sem ele
+    const restante = Math.max(0, 2200 - performance.now());
+    temVideo = await Promise.race([videoPronto, new Promise((ok) => setTimeout(() => ok(false), restante))]);
     passo(1);
+  }
+
+  /* depois da introdução, em tempo ocioso: cria e carrega mapa, folder e jornal */
+  /* o mapa, a pasta e o jornal são pesados (compilar sombreadores, subir texturas): cada etapa só começa
+     quando a pessoa para de rolar por um instante, para nunca atrapalhar a abertura nem a carta */
+  let ultimoGesto = 0;
+  ["wheel", "touchmove", "keydown", "pointerdown"].forEach((t) => addEventListener(t, () => { ultimoGesto = performance.now(); }, { passive: true, capture: true }));
+  const quieto = (minimo = 0) => new Promise((ok) => {
+    const t0 = performance.now();
+    const olhar = () => {
+      const agora = performance.now();
+      // o mapa só aparece depois da carta (a partir de 3,95 telas): se a pessoa chegou perto sem parar, não dá mais para esperar
+      const apertado = lenis.animatedScroll > innerHeight * (PARTE.carta - 1.1) || agora - t0 > 40000;
+      if ((agora - ultimoGesto > 900 && agora - t0 > minimo) || apertado) ok(); else setTimeout(olhar, 250);
+    };
+    olhar();
+  });
+  async function preparar3d() {
+    if (mapa) return;
+    await quieto(7000);
+    mapa = Mapa(canvasMapa, palco);
+    folder = mapa && Folder(mapa.gl, palco);
+    gazeta = mapa && Jornal(mapa.gl, palco, folder);
+    if (!mapa) return;
+    try {
+      await quieto();
+      await mapa.carregar();
+      mapaPronto = true; chaveCena = "";
+      await quieto();
+      await Promise.all([folder.carregar(), gazeta.carregar()]);
+      await quieto();
+      pronta3d = true; chaveCena = ""; medir(); aquecer();
+    } catch (e) { console.error(e); }
   }
 
   /* um primeiro desenho, ainda escondido, para o jornal não engasgar ao aparecer */
@@ -269,7 +301,7 @@
     // quem tenta rolar ou aperta Esc não espera o vídeo
     const pular = () => { video.classList.add("de-vez"); fimDaIntro(); };
     addEventListener("keydown", (ev) => ev.key === "Escape" && pular(), { once: true });
-    setTimeout(() => ["wheel", "touchmove"].forEach((t) => addEventListener(t, () => emIntro && pular(), { once: true, passive: true })), 900);
+    setTimeout(() => ["wheel", "touchmove", "pointerdown"].forEach((t) => addEventListener(t, () => emIntro && pular(), { once: true, passive: true })), 250);
     const tocar = video.play();
     if (tocar) tocar.catch(fimDaIntro);
     // se o navegador travar o vídeo, a página não pode ficar presa
@@ -360,7 +392,7 @@
       }
     }
 
-    if (!mapa) return;
+    if (!mapa || !mapaPronto) return;
     canvasMapa.style.opacity = entrada;
     if (entrada <= 0) {
       marcar(0);
@@ -414,7 +446,6 @@
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.lagSmoothing(0);
     medir();
-    if (pronta3d) aquecer();
     corredor.style.marginTop = -palco.offsetHeight + "px";
 
     gatilho = gsap.to(estado, {
@@ -464,9 +495,24 @@
     }).observe(palco);
     raiz.classList.add("pronta");
     const posicao = (q) => gatilho.start + (gatilho.end - gatilho.start) * (q / TOTAL);
-    window.abertura = { estado, lenis, total: TOTAL, parte: PARTE, folder, fim: () => gatilho.end, ultimaPagina: () => posicao(PARTE.mapa + Jornal.duracao - Jornal.saida - 0.05) };
+    window.abertura = { estado, lenis, total: TOTAL, parte: PARTE, get folder() { return folder; }, fim: () => gatilho.end, ultimaPagina: () => posicao(PARTE.mapa + Jornal.duracao - Jornal.saida - 0.05) };
     dispatchEvent(new Event("abertura-pronta"));
-    comecarIntro();
+    // a carga pesada começa quando a introdução termina, em tempo ocioso
+    pos3d = () => {
+      pos3d = null;
+      const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+      idle(() => { preparar3d(); setTimeout(() => dispatchEvent(new Event("carga-livre")), 20000); }, { timeout: 1500 });
+    };
+    if (temVideo) comecarIntro();
+    else {
+      // sem o vídeo a tempo: a hero aparece direto e o arquivo deixa de competir pela rede
+      video.removeAttribute("src");
+      video.load();
+      video.classList.add("fora", "de-vez");
+      scrollTo(0, 0);
+      lenis.scrollTo(0, { immediate: true, force: true });
+      fimDaIntro();
+    }
   }).catch((e) => {
     console.error(e);
     $(".espera-texto").textContent = "A coruja se perdeu. Recarregue a página.";

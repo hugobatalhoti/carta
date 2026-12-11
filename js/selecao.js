@@ -99,11 +99,7 @@
   }
 
   /* o chapéu: reage com o rosto e "fala" o que aparece escrito */
-  const chapeu = (acao, ...args) => {
-    // cada fala rangeu o couro do chapéu; cada expressão tem o seu som (ou silêncio)
-    if (window.Sons) { if (acao === "falar") window.Sons.tocar("chapeu-fala"); else if (acao === "reagir") window.Sons.expressao(args[0]); }
-    return window.Chapeu && window.Chapeu[acao](...args);
-  };
+  const chapeu = (acao, ...args) => window.Chapeu && window.Chapeu[acao](...args);
   // uma reação diferente para cada resposta
   const REACOES = ["curioso", "ironico", "surpreso", "desconfiado", "feliz", "resmungo", "pensando"];
   const FALAS = {
@@ -112,8 +108,13 @@
     voltar: ["Mudou de ideia? Eu vi a primeira resposta.", "Voltando atrás. Muito corajoso.", "Pode trocar. Eu finjo que não ouvi.", "Indecisão também diz muito sobre alguém.", "Vá lá, mais uma chance. Só mais uma."],
     pensando: ["Difícil. Muito difícil. Deixe-me ver…", "Calma. Estou revirando as suas gavetas.", "Hum. Há talento aqui. Escondido, mas há.", "Onde eu coloco você, onde eu coloco…", "Silêncio na cabeça, por favor. Estou trabalhando."],
     refazer: ["De novo? Eu não erro, sabia?", "Não gostou? Reclame com a sua cabeça.", "Outra vez. Vou cobrar hora extra.", "Quer mudar de casa pela janela? Está bem.", "Segunda opinião do mesmo chapéu. Genial."],
-    irritado: ["Chega. Eu decido o destino de bruxos, não sou campainha.", "Mais um toque e você vai para a Sonserina por birra.", "Séculos de poeira, e você resolve sacudir tudo.", "A paciência de um chapéu é longa. A minha acabou.", "Continue. Vou lembrar disso na hora de decidir."],
-    cutucar: ["Ai! Isso é couro de estimação.", "Tire o dedo. Eu mordo. Em teoria.", "Cócegas, não. Tenho uma reputação.", "Se continuar, eu conto o que vi na sua cabeça.", "Pois não? Estou ocupado sendo antigo."],
+    // a escalada de quando alguém cutuca o chapéu: reclama, fica bravo, a mesa vibra, o tapa, o aviso
+    reclamar: ["Ei! Sou um chapéu, não um botão de elevador.", "Cuidado. Este couro é mais velho que a sua família inteira.", "Foi um toque ou um espirro com o dedo?", "Ah, claro, bata no chapéu. É assim que se trata a sabedoria?", "Um chapéu sábio ignora cutucadas. Eu não sou tão sábio assim.", "Pois não? Estou ocupado sendo antigo."],
+    bravo: ["Chega de cutucar! Já li mentes mais educadas que a sua.", "Isso está me irritando. E eu aguento séculos de cabeças.", "Tenho prazo e reputação. Você está estragando os dois.", "Se eu tivesse braços, esta conversa já teria acabado.", "Quanta energia! Guarde um pouco para as suas respostas."],
+    vibrando: ["Está sentindo a mesa tremer? Sou eu, perdendo a paciência.", "Estou vibrando de raiva. Literalmente. Olhe a mesa.", "As velas estão assustadas. Eu também estaria no lugar delas.", "Mais um pouco e eu rolo daqui só para fugir de você."],
+    tapa: ["Toma! Isso é por todos os toques.", "PLAF! Agora fique quieto.", "Pronto. Você levou um tapa de chapéu. É raro. Guarde de lembrança."],
+    aviso: ["Mais um toque e eu te levo de volta ao início."],
+    eavisei: ["Eu avisei."],
   };
   const ultima = {};
   // sorteia sem repetir a anterior do mesmo tipo
@@ -148,9 +149,9 @@
     return frase;
   }
   const calar = () => { clearTimeout(some); clearTimeout(troca); balao.classList.remove("falando"); };
-  /* os primeiros toques são só resmungo; a partir do terceiro, ele se irrita:
-     a mesa treme, as velas balançam e cai poeira */
-  let toques = 0, esfria;
+  /* a escalada: 1-2 reclama · 3-4 bravo · 5-6 a mesa vibra · 7 o tapa · 8 o aviso · 9 volta ao início.
+     A cada toque caem floquinhos de poeira; as velas balançam */
+  let toques = 0, esfria, indo = false;
   function tremer(forca) {
     if (parado) return;
     const alvos = palco.querySelectorAll(".mesa, .chapeu-3d, .chapeu");
@@ -158,23 +159,57 @@
     const passos = [0, -1, 0.9, -0.7, 0.6, -0.4, 0.25, -0.12, 0].map((k, i, l) => ({ transform: `translate(${(k * a).toFixed(2)}px, ${(Math.abs(k) * a * 0.35 * (i % 2 ? -1 : 1)).toFixed(2)}px) rotate(${(k * forca * 0.35).toFixed(3)}deg)`, offset: i / (l.length - 1) }));
     alvos.forEach((e) => e.animate(passos, { duration: 560 + forca * 340, easing: "ease-out" }));
   }
-  function cutucar() {
-    if (secao.classList.contains("suspense")) return;
-    toques++;
-    clearTimeout(esfria);
-    esfria = setTimeout(() => { toques = 0; }, 4200);
-    if (toques < 3) return dizer("cutucar", "resmungo");
-    const forca = Math.min(1, 0.35 + (toques - 3) * 0.22);
-    const frase = sortear("irritado");
+  function dito(tipo, expressao, ms) {
+    const frase = sortear(tipo);
     balaoDiz(frase);
-    chapeu("reagir", "bravo", 2600);
+    chapeu("reagir", expressao, ms || 2600);
     chapeu("falar", frase);
     clearTimeout(some);
     some = setTimeout(() => balao.classList.remove("falando"), Math.max(2800, frase.length * 66));
-    tremer(forca);
-    velas("balancar", forca);
-    velas("poeira", Math.round(14 + forca * 22));
-    if (window.Sons) window.Sons.tocar("chapeu-irritado");
+    return frase;
+  }
+  /* a mesa e o chapéu vibram rápido, de raiva */
+  function vibrar(ms, a) {
+    if (parado) return;
+    palco.querySelectorAll(".mesa, .chapeu-3d, .chapeu").forEach((e) => e.animate(
+      [{ transform: `translate(${a}px, 0)` }, { transform: `translate(${-a}px, ${a * 0.4}px)` }],
+      { duration: 52, iterations: Math.round(ms / 52), easing: "linear" }));
+  }
+  /* o tapa: a tela inteira da seleção leva o tranco */
+  function tapa() {
+    if (parado) return;
+    const marca = criar("i", { "aria-hidden": "true" });
+    Object.assign(marca.style, { position: "absolute", inset: "0", zIndex: "30", pointerEvents: "none", background: "radial-gradient(circle at 50% 55%, rgba(255,240,210,.55), rgba(255,230,190,.12) 60%, transparent)" });
+    secao.append(marca);
+    marca.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease-out" }).onfinish = () => marca.remove();
+    secao.animate([0, -1, 0.85, -0.7, 0.55, -0.4, 0.25, -0.12, 0].map((k, i, l) => ({ transform: `translate(${(k * 22).toFixed(1)}px, ${(-Math.abs(k) * 8).toFixed(1)}px) rotate(${(k * 0.7).toFixed(2)}deg)`, offset: i / (l.length - 1) })), { duration: 640, easing: "ease-out" });
+  }
+  /* o desfecho: a página volta ao início, na hero, com a carta fechada (a transição de tinta do menu) */
+  function reiniciar() {
+    if (indo) return;
+    indo = true;
+    toques = 0;
+    dito("eavisei", "decisao", 1400);
+    setTimeout(() => {
+      const volta = document.querySelector('.topo a[href="#inicio"]');
+      if (volta) volta.click();
+      else if (window.abertura) window.abertura.lenis.scrollTo(0, { duration: 2.4 });
+      setTimeout(() => { indo = false; }, 3000);
+    }, 1100);
+  }
+  function cutucar() {
+    if (secao.classList.contains("suspense") || indo) return;
+    toques++;
+    clearTimeout(esfria);
+    esfria = setTimeout(() => { toques = 0; }, 6000);
+    // a cada toque, floquinhos de poeira (mais, conforme a raiva cresce)
+    velas("poeira", toques < 3 ? 6 : Math.min(34, 10 + toques * 3));
+    if (toques <= 2) { velas("balancar", 0.25); return dito("reclamar", "resmungo", 2200); }
+    if (toques <= 4) { dito("bravo", "bravo"); tremer(0.4 + (toques - 3) * 0.2); return velas("balancar", 0.7); }
+    if (toques <= 6) { dito("vibrando", "bravo", 3000); vibrar(1500 + (toques - 5) * 600, 2.2 + (toques - 5) * 1.2); return velas("balancar", 1); }
+    if (toques === 7) { dito("tapa", "anuncio", 2400); tapa(); velas("balancar", 1.6); return velas("poeira", 40); }
+    if (toques === 8) { vibrar(900, 2); return dito("aviso", "decisao", 3200); }
+    reiniciar();
   }
   chapeu("cutucado", cutucar);
 
@@ -190,7 +225,6 @@
   function aliviar() {
     relogios.forEach(clearTimeout);
     relogios = [];
-    if (window.Sons) window.Sons.parar("suspense", 0.3);
     secao.classList.remove("suspense", "decidido");
     if (zoom) { zoom.cancel(); zoom = null; }
     if (zoom2) { zoom2.cancel(); zoom2 = null; }
@@ -256,7 +290,6 @@
     const opcoes = q.opcoes.map((o) => [Math.random(), o]).sort((a, b) => a[0] - b[0]).map(([, [casa, texto]]) =>
       criar("button", { type: "button", class: "opcao", onclick: () => {
         respostas.push({ pergunta: q.texto, resposta: texto, casa });
-        if (window.Sons) window.Sons.tocar("resposta");
         dizer("resposta", REACOES[(respostas.length - 1) % REACOES.length]);
         perguntar(true);
       } }, texto));
@@ -331,7 +364,6 @@
     const final = parado ? 2400 : 15200;
     secao.classList.add("suspense");
     secao.classList.remove("perguntando");
-    if (window.Sons && !parado) window.Sons.tocar("suspense");
     velas("acender", 6);
     secao.scrollTop = 0;
     mostrar(criar("p", { class: "so-leitor-vivo", role: "status", tabindex: "-1", "data-foco": "" }, "O chapéu está pensando."));
@@ -344,7 +376,6 @@
     }
     depois(final, () => {
       secao.classList.add("decidido");
-      if (window.Sons) { window.Sons.parar("suspense", 1.4); window.Sons.tocar("revelacao"); }
       window.CasaSorteada = c;
       dispatchEvent(new CustomEvent("casa", { detail: c }));
       secao.dataset.casa = c;
@@ -372,7 +403,8 @@
     tela.dataset.casa = c;
     tela.querySelector(".de-quem").textContent = nome + ", sua casa é";
     tela.querySelector("h2").textContent = casa.nome;
-    tela.querySelector(".texto-casa").textContent = casa.texto;
+    // uma frase por linha; palavras curtas ficam coladas à seguinte e a última palavra de cada frase gruda na anterior (nada solto no fim da linha)
+    tela.querySelector(".texto-casa").replaceChildren(...casa.texto.split(/(?<=[.!?])\s+/).map((f) => criar("span", { class: "frase" }, f.replace(/(^| )(\S{1,3}) /g, "$1$2\u00A0").replace(/ (\S+)$/, "\u00A0$1"))));
     tela.querySelector(".estandarte").replaceChildren(Bandeira.criar(c, "Estandarte da casa " + casa.nome));
     aviso = criar("p", { class: "nota", role: "status" });
     tela.querySelector(".lembrancas").replaceChildren(

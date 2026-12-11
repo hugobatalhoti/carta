@@ -24,6 +24,8 @@ h1, h2, p { margin: 0; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: hidden; }
 
+/* antes de o GSAP prender o palco, a página já tem a altura final (--total, em telas): o que está abaixo não parece perto */
+html:not(.pronta) .abertura { padding-bottom: calc(var(--total, 13.4) * 100lvh); }
 .palco {
   position: relative;
   width: 100%;
@@ -103,10 +105,3 @@ html { scrollbar-gutter: stable; }
 .portal { position: fixed; inset: 0; z-index: 80; width: 100%; height: 100%; display: none; }
 .portal.ativo { display: block; }
 
-/* botão de som: só no computador (no toque o módulo nem o cria) */
-.som-botao { position: fixed; z-index: 91; right: max(.9rem, env(safe-area-inset-right)); bottom: max(.9rem, env(safe-area-inset-bottom)); min-height: 2.4rem; padding: 0 1rem; font: 400 .95rem "Fell SC", serif; letter-spacing: .02em; color: #e9cf9d; background: rgba(12, 10, 8, .72); border: 1px solid rgba(233, 207, 157, .3); border-radius: 999px; cursor: pointer; transition: opacity .25s, border-color .25s, color .25s; opacity: .78; }
-.som-botao[hidden] { display: none; }
-.som-botao:hover, .som-botao:focus-visible { opacity: 1; border-color: rgba(233, 207, 157, .6); }
-.som-botao[aria-pressed="true"] { opacity: .5; }
-.som-botao[aria-pressed="true"]:hover, .som-botao[aria-pressed="true"]:focus-visible { opacity: 1; }
-.som-botao:focus-visible { outline: 2px solid var(--ouro, #e9cf9d); outline-offset: 2px; }

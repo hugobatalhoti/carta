@@ -373,15 +373,18 @@ html.descendo .feiticos { display: none !important; }
 .resultado[hidden] { display: none; }
 .resultado .parede-salao { opacity: 1; -webkit-mask-image: linear-gradient(transparent, #000 5%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 5%, #000 88%, transparent); }
 .salao { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: clamp(2rem, 5vw, 5rem); width: min(100%, 80rem); height: 100%; margin-inline: auto; }
-.veredito { text-align: right; justify-self: end; max-width: 22rem; }
+.veredito { text-align: left; justify-self: end; max-width: 22rem; }
 .veredito p { margin: 0; }
 .de-quem { font-size: 1.15rem; color: var(--texto-suave); text-wrap: balance; }
 .resultado .veredito h2 { margin: .35rem 0 1rem; font-size: clamp(2.6rem, 1.4rem + 3.4vw, 4.8rem); line-height: 1; letter-spacing: -.03em; }
-.texto-casa { color: var(--texto); text-wrap: pretty; }
+.texto-casa { color: var(--texto); }
+.texto-casa .frase { display: block; text-wrap: balance; }
+.texto-casa .frase + .frase { margin-top: .45em; }
 .veredito, .lembrancas { text-shadow: 0 2px 10px rgba(0, 0, 0, .9); }
 .estandarte { align-self: start; height: 100%; display: flex; align-items: flex-start; justify-content: center; }
+.bandeira::before { content: ""; position: absolute; z-index: -1; inset: 2% -70% -4%; pointer-events: none; background: radial-gradient(ellipse 36% 46% at 50% 40%, rgba(255, 186, 105, .2), rgba(255, 160, 80, .07) 55%, transparent 78%); }
 .bandeira { --alto: min(86svh, 58rem); --larg: calc(var(--alto) * .46); --eixo: 7svh; position: relative; height: calc(var(--alto) + var(--eixo)); width: var(--larg); }
-.bandeira canvas { position: absolute; left: -20%; top: var(--eixo); width: 140%; height: var(--alto); }
+.bandeira canvas { position: absolute; left: -26%; top: var(--eixo); width: 152%; height: calc(var(--alto) * 1.0857); }
 .bandeira .pano-parado { position: absolute; left: 0; top: var(--eixo); width: 100%; height: auto; }
 /* o mastro: 1,5 largura de bandeira, com o eixo a 30% da altura da imagem */
 .bandeira .mastro { position: absolute; z-index: 1; left: -25%; width: 150%; max-width: none; height: auto; top: calc(var(--eixo) - var(--larg) * .108); pointer-events: none; }

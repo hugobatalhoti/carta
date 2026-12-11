@@ -19,14 +19,20 @@
   const PAVIO = 0.135;                       // altura do pavio, em fração do sprite
 
   /* x, y do centro do topo e altura, tudo em larguras do palco */
-  const VELAS = [
+  // três à esquerda e três à direita; nenhuma na frente do chapéu (que ocupa o meio e a ponta curva, até x 0,72)
+  const LADOS = [
     { x: 0.075, y: 0.20, h: 0.19, fase: 0.0, periodo: 5.1 },
     { x: 0.185, y: 0.045, h: 0.15, fase: 1.7, periodo: 4.3 },
     { x: 0.30, y: -0.035, h: 0.12, fase: 3.1, periodo: 5.6 },
-    { x: 0.80, y: 0.03, h: 0.13, fase: 0.8, periodo: 4.7 },
-    { x: 0.905, y: 0.17, h: 0.175, fase: 2.4, periodo: 5.3 },
-    { x: 0.46, y: -0.045, h: 0.11, fase: 4.0, periodo: 4.1 },
-  ].map((v) => ({ ...v, ang: 0, vel: 0, acesa: 0, alvo: 0, desde: 0, semente: Math.random() * 100 }));
+    { x: 0.855, y: 0.03, h: 0.13, fase: 0.8, periodo: 4.7 },
+    { x: 0.925, y: 0.17, h: 0.175, fase: 2.4, periodo: 5.3 },
+    { x: 0.885, y: 0.335, h: 0.12, fase: 4.0, periodo: 4.1 },
+  ];
+  // no celular e em telas estreitas segue o desenho de antes (a versão mobile não é tocada nesta rodada)
+  const ANTIGAS = [LADOS[0], LADOS[1], LADOS[2],
+    { x: 0.80, y: 0.03, h: 0.13, fase: 0.8, periodo: 4.7 }, { x: 0.905, y: 0.17, h: 0.175, fase: 2.4, periodo: 5.3 },
+    { x: 0.46, y: -0.045, h: 0.11, fase: 4.0, periodo: 4.1 }];
+  const VELAS = (matchMedia("(max-width: 960px), (pointer: coarse)").matches ? ANTIGAS : LADOS).map((v) => ({ ...v, ang: 0, vel: 0, acesa: 0, alvo: 0, desde: 0, semente: Math.random() * 100 }));
 
   const poeira = [];
   let L = 0, A = 0, W = 0, X0 = 0, dpr = 1, visivel = false, rodando = false, antes = 0, aparecer = 0, aparecendo = 0;

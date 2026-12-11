@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR" data-topo="a">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="robots" content="noindex">
+  <title>Sua carta chegou</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="assets/fontes/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/hero.css">
+  <link rel="stylesheet" href="css/secoes.css">
+  <link rel="stylesheet" href="css/topo.css">
+  <script>
+    history.scrollRestoration = "manual";
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    addEventListener("beforeunload", () => scrollTo(0, 0));
+  </script>
+  <script>if (/[?&]topo=b/.test(location.search)) document.documentElement.dataset.topo = "b";</script>
+</head>
+<body>
+  <div class="espera" role="status">
+    <p class="espera-texto">Acendendo as velas</p>
+    <p class="espera-barra" aria-hidden="true"><span></span></p>
+  </div>
+
+  <!-- ícones próprios: grade de 24, traço 1,75, pontas e cantos redondos -->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-varinha" viewBox="0 0 24 24"><path d="M4 20 14.5 9.5"/><path d="m5.6 16 2.4 2.4"/><path d="M17.5 3v4M15.5 5h4M20.5 10.5v2M19.500 11.500h2M10.5 4.500v1.5"/></symbol>
+    <symbol id="i-coruja" viewBox="0 0 24 24"><path d="M5 4.500 8.600 6.200C9.600 5.400 10.700 5 12 5s2.400.4 3.400 1.200L19 4.500V13c0 4-3 7-7 7s-7-3-7-7z"/><circle cx="9.200" cy="11" r="2"/><circle cx="14.800" cy="11" r="2"/><path d="m11 14 1 1.500 1-1.500"/></symbol>
+    <symbol id="i-chapeu" viewBox="0 0 24 24"><path d="M3 18c3.500 2 14.500 2 18 0"/><path d="M6 18.800C8 14.500 8.500 8 13 4.500c2.200-.3 4.200.6 5 2.500-2.200-.4-3.300.4-3.2 2 .4 3.500 1.700 7 3.2 9.800"/><path d="M7.600 14.800c2.800.9 6 .9 8.600 0"/></symbol>
+    <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></symbol>
+    <symbol id="i-jornal" viewBox="0 0 24 24"><path d="M4 5h13v12.500a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8.500a2 2 0 0 1-2 2"/><path d="M7.500 9h6M7.500 12.500h6M7.500 16h3.500"/></symbol>
+    <symbol id="i-pergaminho" viewBox="0 0 24 24"><path d="M8 4h10.500a2 2 0 0 1 2 2v1.500H17"/><path d="M17 7.500V6a2 2 0 0 0-4 0"/><path d="M17 7.500V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.500h8.500V18a2 2 0 0 0 2.500 2"/><path d="M7 16.500V6a2 2 0 0 1 2-2"/><path d="M10 9h4M10 12.500h4"/></symbol>
+    <symbol id="i-viratempo" viewBox="0 0 24 24"><circle cx="12" cy="13.500" r="8"/><circle cx="12" cy="3.500" r="1.500"/><path d="M12 5v.500M2 13.500h2M20 13.500h2"/><path d="M9.500 9.500h5M9.500 17.500h5M10 9.500c0 3 4 5 4 8M14 9.500c0 3-4 5-4 8"/></symbol>
+    <symbol id="i-descer" viewBox="0 0 24 24"><path d="M12 4v15M5.500 13l6.500 6.500 6.500-6.500"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-compartilhar" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="m8.300 10.800 6.400-3.600M8.300 13.200l6.400 3.600"/></symbol>
+  </svg>
+
+  <header class="topo fora">
+    <nav aria-label="Atalhos">
+      <a class="marca" href="#inicio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-coruja"/></svg><span>Rumo ao castelo</span></a>
+      <a class="atalho-jornal" href="#jornal"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pergaminho"/></svg><span>Jornal</span></a>
+      <a href="#selecao"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chapeu"/></svg><span>Sua casa</span></a>
+      <a href="#contagem"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-viratempo"/></svg><span>Estreia</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="abertura" aria-label="A carta, o mapa e o jornal">
+      <a class="pular" href="#jornal">[Ir para o jornal]</a>
+      <div class="palco">
+        <canvas class="tela" aria-hidden="true"></canvas>
+        <canvas class="tela-mapa" aria-hidden="true"></canvas>
+        <video class="intro" muted playsinline preload="auto" aria-label="Cartas entram voando pela janela e uma delas pousa na mesa, com o lacre para cima"></video>
+        <div class="penumbra" aria-hidden="true"></div>
+        <div class="capa fora">
+          <div class="capa-baixo">
+            <h1 class="logo"><img src="assets/logo.avif" data-corte="190" alt="Harry Potter e a Pedra Filosofal" width="3057" height="1434" fetchpriority="high"></h1>
+            <p class="estreia">Estreia em 25 de dezembro, às 5h, na HBO e na HBO Max</p>
+            <p class="acoes">
+              <a class="acao" data-caixa href="https://www.hbomax.com/br/pt/show/9d3f89d6-da94-4780-88d1-d12a36887992" target="_blank" rel="noopener">Ver na HBO Max</a>
+            </p>
+            <p class="rolar"><span>Sua carta chegou</span><span class="flecha" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24"><use href="#i-descer"/></svg></span></p>
+          </div>
+        </div>
+        <div class="breu" aria-hidden="true"></div>
+        <canvas class="dissolver" aria-hidden="true"></canvas>
+        <p class="marcador" aria-hidden="true"></p>
+      </div>
+
+      <div class="so-leitor">
+        <p>Um envelope lacrado com cera espera junto à vela acesa.</p>
+        <h2>Sua carta chegou</h2>
+        <p>Antes que os portões se abram, na manhã de 25 de dezembro, há um caminho a percorrer. Um mapa que só se mostra a quem insiste, um jornal que não para quieto e um chapéu que ainda não sabe quem você é.</p>
+        <p>Venha com calma e traga a curiosidade.</p>
+        <p>Alguém que esperava por você</p>
+        <h2>O mapa da casa antiga</h2>
+        <p>O mapa chega dobrado e se abre em abas. Lugares: Torre das Velas, Corredor das Perguntas, Sala do Chapéu, Pátio de Dentro, Salão Principal, Biblioteca, Seção Reservada, Ala Hospitalar, Floresta Proibida, Salgueiro Lutador, Casa dos Gritos, Campo de Quadribol, Estufas, Lago Negro, Torre de Astronomia, Corujal, Masmorras e Cozinhas. As pegadas levam à saída para o Correio das Velas.</p>
+      </div>
+    </section>
+    
+
+    <div id="fim-abertura"></div>
+
+    <section class="so-leitor" id="jornal" tabindex="-1" aria-label="Jornal O Correio das Velas">
+      <h2>O Correio das Velas</h2>
+      <h3 lang="en">The Boy Who Lies?</h3>
+      <p>Ele jura que a carta chegou antes de todo mundo. Há quem aposte um galeão que é lorota. O menino não parece preocupado: disse que vai arrumar as malas e que a plataforma ele encontra na hora.</p>
+      <p>Outras notas: as escadas entraram em greve, os fantasmas pedem moradia própria, as cozinhas negam o sumiço de tortas e o salgueiro ganhou seguro.</p>
+      <h3>A série vem aí</h3>
+      <p>A nova série chega em 25 de dezembro, às 5h de Brasília, com dois episódios de uma vez. A primeira temporada tem oito episódios na HBO Max, conta a história de A Pedra Filosofal e segue com um capítulo novo por semana.</p>
+      <p>Quem veste as vestes: Dominic McLaughlin é Harry, Arabella Stanton é Hermione, Alastair Stout é Rony, John Lithgow é Dumbledore, Janet McTeer é McGonagall, Paapa Essiedu é Snape e Nick Frost é Hagrid.</p>
+      <h3>O castelo está cheio</h3>
+      <p>Também no elenco: Luke Thallon (Quirrell), Warwick Davis (Flitwick), Sirine Saba (Sprout), Richard Durden (Binns), Louise Brealey (Madame Hooch), Paul Whitehouse (Filch), Bríd Brennan (Madame Pomfrey), David Threlfall (Chapéu Seletor), Laura Smyth (Mulher Gorda), Anton Lesser (Olivaras), Katherine Parkinson (Molly Weasley), Ruari Spooner (Percy), Tristan Harland (Fred), Gabriel Harland (Jorge), Gracie Cochrane (Gina), Daniel Rigby (Válter Dursley), Bel Powley (Petúnia), Amos Kitson (Duda), Rory Wilmot (Neville), Lox Pratt (Draco), Finn Stephens (Crabbe), William Nash (Goyle), Leo Earley (Simas), Elijah Oshin (Dino), Leo Bill (Nick Quase Sem Cabeça), Peter Serafinowicz (Pirraça), Leigh Gill (Grampo), Johnny Flynn (Lúcio Malfoy) e Bertie Carvel (Cornélio Fudge).</p>
+    </section>
+
+    <section class="bloco quadros" id="quadros" aria-labelledby="titulo-quadros">
+      <h2 id="titulo-quadros">O corredor dos retratos</h2>
+      <p class="sub">Quarto andar, ala oeste, depois do toque de recolher. Os quatro moradores deviam estar dormindo. Chegue perto com a sua luz.</p>
+      <div class="parede">
+        <div class="castical c1" aria-hidden="true"><img src="assets/quadros/castical.webp" alt="" width="420" height="360" loading="lazy"><i></i><i></i></div>
+        <figure class="quadro q1">
+          <p class="balao" role="status"></p>
+          <button type="button" class="tela-quadro" data-retrato="tito" aria-label="Retrato 1 do corredor. Toque para ouvir.">
+            <canvas width="640" height="800" aria-hidden="true"></canvas>
+            <img class="moldura" src="assets/quadros/moldura1.webp" alt="" width="858" height="1008" loading="lazy">
+          </button>
+        </figure>
+        <figure class="quadro q2">
+          <p class="balao" role="status"></p>
+          <button type="button" class="tela-quadro" data-retrato="ondina" aria-label="Retrato 2 do corredor. Toque para ouvir.">
+            <canvas width="640" height="800" aria-hidden="true"></canvas>
+            <img class="moldura" src="assets/quadros/moldura2.webp" alt="" width="858" height="1008" loading="lazy">
+          </button>
+        </figure>
+        <figure class="quadro q3">
+          <p class="balao" role="status"></p>
+          <button type="button" class="tela-quadro" data-retrato="calixto" aria-label="Retrato 3 do corredor. Toque para ouvir.">
+            <canvas width="640" height="800" aria-hidden="true"></canvas>
+            <img class="moldura" src="assets/quadros/moldura1.webp" alt="" width="858" height="1008" loading="lazy">
+          </button>
+        </figure>
+        <figure class="quadro q4">
+          <p class="balao" role="status"></p>
+          <button type="button" class="tela-quadro" data-retrato="bras" aria-label="Retrato 4 do corredor. Toque para ouvir.">
+            <canvas width="640" height="800" aria-hidden="true"></canvas>
+            <img class="moldura" src="assets/quadros/moldura2.webp" alt="" width="858" height="1008" loading="lazy">
+          </button>
+        </figure>
+        <div class="castical c2" aria-hidden="true"><img src="assets/quadros/castical.webp" alt="" width="420" height="360" loading="lazy"><i></i><i></i></div>
+      </div>
+      <canvas class="luz" aria-hidden="true" width="2" height="2"></canvas>
+      <button type="button" class="acender"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-varinha"/></svg>Lumos</button>
+    </section>
+
+    <section class="bloco selecao" id="selecao" tabindex="-1" aria-labelledby="titulo-selecao">
+      <div class="parede-salao" aria-hidden="true"></div>
+      <div class="mesa-selecao">
+        <div class="palco-chapeu">
+          <p class="chapeu-susto balao" role="status"></p>
+          <img class="mesa" src="assets/salao/mesa.webp" alt="" width="1430" height="935" loading="lazy" decoding="async">
+          <img class="chapeu" src="assets/chapeu.webp" alt="Um velho chapéu pontudo de couro, cheio de dobras" width="1100" height="1100" loading="lazy" decoding="async">
+        </div>
+        <div class="coluna">
+          <div class="coluna-miolo" tabindex="-1">
+            <h2 id="titulo-selecao">Descubra sua casa</h2>
+            <p class="sub">Seis perguntas.<br>O chapéu muda o rumo conforme o que você responde.</p>
+            <div class="chapeu-quadro"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="bloco resultado" id="resultado" tabindex="-1" aria-labelledby="titulo-resultado" hidden>
+      <div class="parede-salao" aria-hidden="true"></div>
+      <div class="velas" aria-hidden="true"></div>
+      <div class="salao">
+        <div class="veredito">
+          <p class="de-quem"></p>
+          <h2 id="titulo-resultado"></h2>
+          <p class="texto-casa"></p>
+        </div>
+        <div class="estandarte"></div>
+        <div class="lembrancas"></div>
+      </div>
+    </section>
+
+    <section class="bloco contagem" id="contagem" tabindex="-1" aria-labelledby="titulo-contagem">
+      <div class="cena-portoes">
+        <img class="camada ceu" data-camada="ceu" alt="" width="2560" height="1440" decoding="async">
+        <canvas class="camada ceu-vivo" aria-hidden="true"></canvas>
+        <img class="camada longe" data-camada="longe" alt="Um castelo de muitas torres sobre um penhasco, sob o luar" width="2560" height="1440" decoding="async">
+        <canvas class="camada noite" aria-hidden="true"></canvas>
+        <img class="camada fundo" data-camada="fundo" alt="Portões de ferro entre pilares de pedra com javalis alados" width="2560" height="1440" decoding="async">
+        <img class="camada folha esquerda" data-camada="esquerda" alt="" width="2560" height="1440" decoding="async">
+        <img class="camada folha direita" data-camada="direita" alt="" width="2560" height="1440" decoding="async">
+        <img class="camada pendurada" data-camada="placa" alt="" width="2560" height="1440" decoding="async">
+        <div class="camada luar" aria-hidden="true"></div>
+        <div class="placa">
+          <h2 id="titulo-contagem">Os portões se abrem em</h2>
+          <div class="relogio" role="timer">
+            <p><strong data-tempo="dias">00</strong><span>dias</span></p>
+            <p><strong data-tempo="horas">00</strong><span>horas</span></p>
+            <p><strong data-tempo="minutos">00</strong><span>minutos</span></p>
+            <p><strong data-tempo="segundos">00</strong><span>segundos</span></p>
+          </div>
+          <p class="quando">25 de dezembro, às 5h (Brasília)<br>na HBO e na HBO Max</p>
+        </div>
+      </div>
+      <p class="acoes">
+        <a class="acao principal" href="#selecao"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chapeu"/></svg>Descobrir minha casa</a>
+        <a class="acao" href="https://www.hbomax.com/br/pt/show/9d3f89d6-da94-4780-88d1-d12a36887992" target="_blank" rel="noopener">Ver na HBO Max</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p class="aviso-legal">Projeto não oficial, sem vínculo com a HBO ou a Warner Bros.</p>
+    <p class="autoria">
+      <span>Feito por Hugo Batalhoti</span>
+      <a href="https://hugobatalhoti.com.br" target="_blank" rel="noopener">hugobatalhoti.com.br</a>
+      <a class="seguir" href="https://www.instagram.com/hbatalhoti/" target="_blank" rel="noopener">Seguir no Instagram<span class="seta" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
+    </p>
+  </footer>
+
+  <div class="varinha" aria-hidden="true">
+    <img src="assets/quadros/varinha.webp" alt="" width="900" height="760">
+    <b></b>
+    <i></i>
+  </div>
+
+  <div class="lumos" aria-hidden="true"><i></i></div>
+  <div class="feiticos">
+    <button type="button" data-feitico="lumos" aria-pressed="false">Lumos</button>
+    <button type="button" data-feitico="nox" aria-pressed="true">Nox</button>
+    <span class="so-leitor" role="status"></span>
+  </div>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="js/base.js"></script>
+  <script src="js/mapa.js"></script>
+  <script src="js/folder.js"></script>
+  <script src="js/jornal.js"></script>
+  <script src="js/dissolver.js"></script>
+  <script src="js/portal.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/perguntas.js"></script>
+  <script src="js/chapeu3d.js"></script>
+  <script src="js/bandeira.js"></script>
+  <script src="js/selecao.js"></script>
+  <script src="js/contagem.js"></script>
+  <script src="js/noite.js"></script>
+  <script src="js/passos.js"></script>
+  <script src="js/luz.js"></script>
+  <script src="js/quadros.js"></script>
+  <script src="js/feiticos.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+/* Cabeçalho e hero. Grid, margens e medidas iguais aos do portfólio do autor. */
+@font-face {
+  font-family: "Geist";
+  src: url("../assets/fontes/geist-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --fundo: #0b0b0b;
+  --texto: #fff;
+  --texto-suave: #c9c9c9;
+  --ouro: #d3ad77;            /* tirado do logo */
+  --vidro: rgba(18, 18, 18, .72);
+  --fio: rgba(255, 255, 255, .14);
+  --ui: "Geist", system-ui, sans-serif;
+  --gutter: clamp(20px, 5vw, 64px);
+  --container: min(calc(100vw - 2 * var(--gutter)), 86rem);
+  --hdr-w: 58rem;
+  --hdr-gap: .75rem;
+  --controle: 3rem;
+  --saida: cubic-bezier(.16, 1, .3, 1);
+}
+html { font-size: clamp(15px, calc(12px + .33vw), 23px); background: var(--fundo); }
+::selection { background: var(--ouro); color: var(--fundo); }
+
+.icone { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- penumbra: a mesa some no quase preto e a carta fica na luz ---------- */
+.penumbra {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--hero, 0);
+  background:
+    linear-gradient(to bottom,
+      rgba(11, 11, 11, 0) calc(var(--env-base, 60%) - 26%),
+      rgba(11, 11, 11, .10) calc(var(--env-base, 60%) - 17%),
+      rgba(11, 11, 11, .30) calc(var(--env-base, 60%) - 8%),
+      rgba(11, 11, 11, .58) var(--env-base, 60%),
+      rgba(11, 11, 11, .82) calc(var(--env-base, 60%) + 8%),
+      rgba(11, 11, 11, .95) calc(var(--env-base, 60%) + 16%),
+      var(--fundo) calc(var(--env-base, 60%) + 25%)),
+    radial-gradient(ellipse calc(var(--env-w, 30%) * 1.5) calc(var(--env-h, 30%) * 1.6) at var(--env-cx, 50%) var(--env-cy, 42%),
+      rgba(11, 11, 11, 0) 30%, rgba(11, 11, 11, .30) 50%, rgba(11, 11, 11, .68) 68%, rgba(11, 11, 11, .92) 85%, var(--fundo) 100%);
+}
+/* menos amarelo enquanto a interface está na frente */
+.palco .tela { filter: saturate(calc(1 - .24 * var(--hero, 0))); }
+
+/* ---------- hero ---------- */
+.capa {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 100vh;
+  height: 100svh; /* a barra do navegador do celular nunca cobre os botões */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 var(--gutter) calc(clamp(.9rem, 2.6svh, 2rem) + env(safe-area-inset-bottom));
+  text-align: center;
+  font-family: var(--ui);
+  color: var(--texto);
+  pointer-events: none;
+}
+.capa p, .capa h1 { margin: 0; }
+.capa-baixo { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.capa.fora { visibility: hidden; }
+.capa.fora .capa-baixo > * { opacity: 0; translate: 0 14px; }
+.capa-baixo > * { transition: opacity .8s var(--saida), translate 1s var(--saida); }
+.capa-baixo > :nth-child(2) { transition-delay: .1s; }
+.capa-baixo > :nth-child(3) { transition-delay: .18s; }
+.capa-baixo > :nth-child(4) { transition-delay: .26s; }
+.capa.sumida, .capa.sumida * { visibility: hidden; transition: none; }
+
+/* enquanto a tinta corre, o texto sai do DOM (quem o desenha é o canvas) e os fundos se apagam */
+.capa.tinta .acao {
+  background-color: rgb(var(--fundo-caixa) / calc(var(--alfa-caixa) * var(--caixa, 1)));
+  border-color: rgb(255 255 255 / calc(.14 * var(--caixa, 1)));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: none;
+}
+.capa .acao { --fundo-caixa: 255 255 255; --alfa-caixa: .06; }
+.topo.tinta *, .capa.tinta .capa-baixo * { color: transparent !important; transition: none; }
+.topo.tinta .icone, .capa.tinta .icone, .capa.tinta .logo img { opacity: 0; }
+
+/* só o título do arquivo: a linha "HBO Original" fica de fora do recorte */
+.logo { width: min(25rem, 78vw, 45svh); aspect-ratio: 3057 / 1244; overflow: hidden; line-height: 0; }
+.logo img { display: block; width: 100%; height: auto; margin-top: -6.215%; }
+
+.estreia { margin-top: clamp(.8rem, 2.4svh, 1.6rem) !important; font-size: 1.12rem; line-height: 1.45; letter-spacing: -.01em; text-wrap: balance; max-width: 22rem; }
+@media (min-width: 640px) { .estreia { max-width: none; white-space: nowrap; font-size: 1.2rem; } }
+
+.acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; width: 100%; margin-top: clamp(.9rem, 2.6svh, 1.7rem) !important; }
+.acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: var(--controle);
+  padding: 0 1.5rem;
+  font: 600 1rem/1 var(--ui);
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  color: var(--texto);
+  text-decoration: none;
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid var(--fio);
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background-color .25s, border-color .25s, scale .2s;
+}
+.acao:hover { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .32); }
+.acao:active { scale: .97; }
+.acao.principal { color: var(--fundo); background: var(--texto); border-color: var(--texto); }
+.acao.principal:hover { background: #e4e4e4; }
+.capa .acao, .capa .acao.principal { min-height: 2.6rem; padding: 0 1.2rem; font-size: .9rem; font-weight: 500; color: var(--texto); background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .24); }
+.capa .acao:hover, .capa .acao.principal:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .5); }
+.rolar { margin-top: clamp(.9rem, 2.6svh, 1.8rem) !important; }
+.rolar { display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: .92rem; font-weight: 600; letter-spacing: .01em; color: var(--texto); cursor: default; }
+/* a máscara: a seta sai por baixo e volta por cima, sem parar */
+.flecha { display: block; width: 1.5rem; height: 1.6rem; overflow: hidden; }
+.flecha .icone { display: block; width: 1.5rem; height: 1.6rem; color: var(--ouro); animation: descer 3s cubic-bezier(.45, .05, .4, .95) infinite; }
+/* desce, some por baixo e volta de cima */
+@keyframes descer { 0% { translate: 0 -105%; } 32%, 55% { translate: 0 0; } 85%, 100% { translate: 0 105%; } }
+/* desce devagar, sai por baixo e espera um instante antes de voltar */
+@media (prefers-reduced-motion: reduce) { .flecha .icone { animation: none; } }
+@media (max-width: 479px) { .acao { width: min(100%, 22rem); } .acoes { gap: .6rem; } }
+
+
+.acao:focus-visible { outline: 2px solid var(--ouro); outline-offset: 3px; }
+
+.dissolver { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---------- carga ---------- */
+.espera { background: var(--fundo); color: var(--texto-suave); font: 400 .95rem/1.4 var(--ui); }
+.espera-barra span { background: var(--ouro); }
+.espera-barra { background: rgba(255, 255, 255, .14); border-radius: 999px; height: 2px; }
+
+/* movimento reduzido: a capa vem em fluxo, sobre o fundo */
+.parada .capa { position: static; height: auto; padding: 6.5rem var(--gutter) 2.5rem; }
+.parada .capa-baixo > * { transition: none; }
+
+@media (prefers-reduced-motion: reduce) { .capa-baixo > *, .acao { transition: none; } }

@@ -240,6 +240,7 @@ body { font-family: var(--ui); color: var(--texto); background: var(--fundo); li
   background: conic-gradient(from var(--giro), #6d5535, #ffe7b8, #8a6c43, #3a2d1d, #d3ad77, #fff3d6, #6d5535);
   box-shadow: 0 0 18px rgba(255, 190, 105, .28), 0 12px 24px -12px rgba(0, 0, 0, .9);
   animation: girar 4.5s linear infinite;
+  animation-play-state: paused;
   transition: box-shadow .35s, translate .35s var(--saida), scale .2s;
 }
 .magico-miolo {
@@ -268,6 +269,8 @@ body { font-family: var(--ui); color: var(--texto); background: var(--fundo); li
 .chapeu-form .magico:active { scale: .97; }
 .chapeu-form .magico.lancado { box-shadow: 0 0 60px 14px rgba(255, 200, 120, .75); }
 @keyframes girar { to { --giro: 360deg; } }
+/* o giro da borda recalcula o estilo a cada quadro: só roda enquanto o botão está na tela */
+.magico.vivo { animation-play-state: running; }
 .faisca {
   position: absolute;
   width: 7px;
@@ -345,7 +348,7 @@ html.descendo .feiticos { display: none !important; }
 
 /* ---------- a parede do salão, que emenda a seleção e o resultado ---------- */
 .parede-salao { position: absolute; inset: 0; pointer-events: none; background: url(../assets/salao/parede.webp) center / cover; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
-.selecao .parede-salao { opacity: .3; transition: opacity 6s ease; }
+.selecao .parede-salao { opacity: calc(.3 + var(--velas, 0) * .07); transition: opacity 6s ease; }
 .selecao.suspense .parede-salao { opacity: .04; }
 .selecao.decidido .parede-salao { opacity: .85; transition-duration: .35s; }
 
@@ -425,14 +428,37 @@ html.descendo .feiticos { display: none !important; }
 }
 
 /* ---------- a fala do chapéu: um pergaminho que sai de perto da boca ---------- */
-.chapeu-susto.balao { position: absolute; z-index: 6; top: 60%; bottom: auto; left: auto; right: 69%; width: max-content; max-width: min(14rem, 34%); min-width: 8.5rem; margin: 0; padding: .95rem 1.25rem 1rem; font: italic 400 1.22rem/1.3 "EB Garamond", Georgia, serif; text-align: center; text-wrap: balance; color: #2b1a0c; background: linear-gradient(168deg, #f6ead0, #e9d6a9 70%, #dcc38c); border-radius: 1.5rem 1.2rem 1.4rem 1.1rem / 1.2rem 1.5rem 1.1rem 1.4rem; box-shadow: inset 0 0 0 1px rgba(122, 82, 38, .35), inset 0 0 1.4rem rgba(150, 104, 48, .3); filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .6)); transform-origin: 108% 50%; translate: 8px -50%; scale: .9; opacity: 0; visibility: hidden; transition: opacity .22s ease, scale .35s var(--saida), translate .35s var(--saida), visibility .35s; }
-.chapeu-susto.balao.falando { opacity: 1; visibility: visible; translate: 0 -50%; scale: 1; }
-/* o rabicho curvo, apontando para a boca */
-.chapeu-susto.balao::after { content: ""; display: block; position: absolute; left: calc(100% - 2px); top: calc(50% - .5rem); bottom: auto; width: 1.7rem; height: 1.25rem; rotate: 0deg; translate: none; background: #e6d1a0; clip-path: path("M0 0 C 8 7, 16 10, 27 11 C 17 14, 8 17, 0 20 Z"); }
+.chapeu-susto.balao {
+  position: absolute; z-index: 6; top: 60%; bottom: auto; left: auto; right: 69%;
+  width: max-content; max-width: min(14.5rem, 35%); min-width: 8.5rem; margin: 0; padding: 1.05rem 1.5rem 1.1rem;
+  font: italic 500 clamp(1.12rem, .95rem + .4vw, 1.32rem)/1.28 "EB Garamond", Georgia, serif; letter-spacing: .004em; text-align: center; text-wrap: balance; hyphens: manual;
+  color: #34200f;
+  /* pergaminho: miolo claro, bordas queimadas pelo tempo, moldura dupla a tinta e quatro pontos de ouro nos cantos */
+  background:
+    radial-gradient(circle at .62rem .62rem, #a8762f 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at calc(100% - .62rem) .62rem, #a8762f 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at .62rem calc(100% - .62rem), #a8762f 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at calc(100% - .62rem) calc(100% - .62rem), #a8762f 0 1.6px, transparent 2.2px),
+    radial-gradient(ellipse at 50% 45%, #f7ecd0 0, #ecdbb0 62%, #d9bf86 100%);
+  border: 1.5px solid #5a3a1a;
+  border-radius: 1.1rem .55rem 1.25rem .7rem / .7rem 1.2rem .6rem 1.1rem;
+  box-shadow: inset 0 0 0 .38rem rgba(236, 219, 176, .0), inset 0 0 0 .42rem rgba(122, 84, 40, .5), inset 0 0 1.5rem rgba(138, 94, 42, .38);
+  transform-origin: 106% 52%; translate: 12px -50%; scale: .78; rotate: -2.5deg; opacity: 0; visibility: hidden;
+  transition: opacity .24s ease-in, scale .26s ease-in, translate .26s ease-in, rotate .26s ease-in, visibility 0s .26s;
+}
+.chapeu-susto.balao.falando {
+  opacity: 1; visibility: visible; translate: 0 -50%; scale: 1; rotate: 0deg;
+  transition: opacity .38s ease-out, scale .62s cubic-bezier(.2, .9, .25, 1.12), translate .62s cubic-bezier(.2, .9, .25, 1.12), rotate .62s cubic-bezier(.2, .9, .25, 1.12), visibility 0s;
+}
+/* o rabicho curvo, com a mesma tinta da moldura, apontando para a boca */
+.chapeu-susto.balao::after { content: ""; display: block; position: absolute; left: calc(100% - 1.5px); top: calc(50% - .55rem); bottom: auto; width: 1.75rem; height: 1.31rem; rotate: 0deg; translate: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 21'%3E%3Cpath d='M0 0C8 7 16 10 27 11 17 14 8 17 0 20Z' fill='%23ead7ab'/%3E%3Cpath d='M0 0C8 7 16 10 27 11 17 14 8 17 0 20' fill='none' stroke='%235a3a1a' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 @media (min-width: 60rem) { .selecao.suspense .chapeu-susto.balao { font-size: 1.3rem; } }
 @media (max-width: 59.99rem) {
   .chapeu-susto.balao, .selecao.suspense .chapeu-susto.balao { right: auto; left: 50%; top: auto; bottom: 78%; max-width: min(18rem, 96%); font-size: 1.05rem; transform-origin: 50% 110%; translate: -50% 8px; }
   .chapeu-susto.balao.falando { translate: -50% 0; }
-  .chapeu-susto.balao::after { left: calc(50% - .6rem); top: calc(100% - 2px); width: 1.25rem; height: 1.2rem; clip-path: path("M0 0 C 7 6, 10 11, 11 19 C 13 11, 16 6, 20 0 Z"); }
+  .chapeu-susto.balao::after { left: calc(50% - .6rem); top: calc(100% - 2px); width: 1.25rem; height: 1.2rem; background: #ead7ab; clip-path: path("M0 0 C 7 6, 10 11, 11 19 C 13 11, 16 6, 20 0 Z"); }
 }
 @media (prefers-reduced-motion: reduce) { .chapeu-susto.balao { transition: none; } }
+
+/* ---------- as seis velas do andamento: flutuam sobre a mesa e acendem a cada resposta ---------- */
+.velas-quiz { position: absolute; z-index: 2; bottom: 0; pointer-events: none; }

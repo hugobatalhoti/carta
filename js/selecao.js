@@ -65,7 +65,7 @@
       ], { duration: 1500 + Math.random() * 1100, easing: "ease-in-out", fill: "both" }).onfinish = () => f.remove();
     }, 110);
   }
-  const andamento = (feitas) => criar("div", { class: "andamento", "aria-hidden": "true" }, ...[0, 1, 2, 3, 4, 5].map((i) => criar("i", i < feitas ? { class: "feito" } : {})));
+  const velas = (acao, ...a) => window.Velas && window.Velas[acao](...a);
 
   const pontos = () => respostas.reduce((t, r) => (t[r.casa]++, t), { g: 0, s: 0, c: 0, l: 0 });
 
@@ -99,7 +99,11 @@
   }
 
   /* o chapéu: reage com o rosto e "fala" o que aparece escrito */
-  const chapeu = (acao, ...args) => window.Chapeu && window.Chapeu[acao](...args);
+  const chapeu = (acao, ...args) => {
+    // cada fala rangeu o couro do chapéu; cada expressão tem o seu som (ou silêncio)
+    if (window.Sons) { if (acao === "falar") window.Sons.tocar("chapeu-fala"); else if (acao === "reagir") window.Sons.expressao(args[0]); }
+    return window.Chapeu && window.Chapeu[acao](...args);
+  };
   // uma reação diferente para cada resposta
   const REACOES = ["curioso", "ironico", "surpreso", "desconfiado", "feliz", "resmungo", "pensando"];
   const FALAS = {
@@ -108,6 +112,7 @@
     voltar: ["Mudou de ideia? Eu vi a primeira resposta.", "Voltando atrás. Muito corajoso.", "Pode trocar. Eu finjo que não ouvi.", "Indecisão também diz muito sobre alguém.", "Vá lá, mais uma chance. Só mais uma."],
     pensando: ["Difícil. Muito difícil. Deixe-me ver…", "Calma. Estou revirando as suas gavetas.", "Hum. Há talento aqui. Escondido, mas há.", "Onde eu coloco você, onde eu coloco…", "Silêncio na cabeça, por favor. Estou trabalhando."],
     refazer: ["De novo? Eu não erro, sabia?", "Não gostou? Reclame com a sua cabeça.", "Outra vez. Vou cobrar hora extra.", "Quer mudar de casa pela janela? Está bem.", "Segunda opinião do mesmo chapéu. Genial."],
+    irritado: ["Chega. Eu decido o destino de bruxos, não sou campainha.", "Mais um toque e você vai para a Sonserina por birra.", "Séculos de poeira, e você resolve sacudir tudo.", "A paciência de um chapéu é longa. A minha acabou.", "Continue. Vou lembrar disso na hora de decidir."],
     cutucar: ["Ai! Isso é couro de estimação.", "Tire o dedo. Eu mordo. Em teoria.", "Cócegas, não. Tenho uma reputação.", "Se continuar, eu conto o que vi na sua cabeça.", "Pois não? Estou ocupado sendo antigo."],
   };
   const ultima = {};
@@ -143,11 +148,39 @@
     return frase;
   }
   const calar = () => { clearTimeout(some); clearTimeout(troca); balao.classList.remove("falando"); };
-  chapeu("cutucado", () => dizer("cutucar", "resmungo"));
+  /* os primeiros toques são só resmungo; a partir do terceiro, ele se irrita:
+     a mesa treme, as velas balançam e cai poeira */
+  let toques = 0, esfria;
+  function tremer(forca) {
+    if (parado) return;
+    const alvos = palco.querySelectorAll(".mesa, .chapeu-3d, .chapeu");
+    const a = 3 + forca * 7;
+    const passos = [0, -1, 0.9, -0.7, 0.6, -0.4, 0.25, -0.12, 0].map((k, i, l) => ({ transform: `translate(${(k * a).toFixed(2)}px, ${(Math.abs(k) * a * 0.35 * (i % 2 ? -1 : 1)).toFixed(2)}px) rotate(${(k * forca * 0.35).toFixed(3)}deg)`, offset: i / (l.length - 1) }));
+    alvos.forEach((e) => e.animate(passos, { duration: 560 + forca * 340, easing: "ease-out" }));
+  }
+  function cutucar() {
+    if (secao.classList.contains("suspense")) return;
+    toques++;
+    clearTimeout(esfria);
+    esfria = setTimeout(() => { toques = 0; }, 4200);
+    if (toques < 3) return dizer("cutucar", "resmungo");
+    const forca = Math.min(1, 0.35 + (toques - 3) * 0.22);
+    const frase = sortear("irritado");
+    balaoDiz(frase);
+    chapeu("reagir", "bravo", 2600);
+    chapeu("falar", frase);
+    clearTimeout(some);
+    some = setTimeout(() => balao.classList.remove("falando"), Math.max(2800, frase.length * 66));
+    tremer(forca);
+    velas("balancar", forca);
+    velas("poeira", Math.round(14 + forca * 22));
+    if (window.Sons) window.Sons.tocar("chapeu-irritado");
+  }
+  chapeu("cutucado", cutucar);
 
   const tela = document.querySelector("#resultado");
   const palco = secao.querySelector(".palco-chapeu");
-  let relogios = [], zoom = null, sorteada = null;
+  let relogios = [], zoom = null, zoom2 = null, sorteada = null;
   const depois = (ms, fn) => relogios.push(setTimeout(fn, ms));
   function irAte(alvo) {
     if (window.Passos && window.Passos.para(alvo)) return;
@@ -157,8 +190,10 @@
   function aliviar() {
     relogios.forEach(clearTimeout);
     relogios = [];
+    if (window.Sons) window.Sons.parar("suspense", 0.3);
     secao.classList.remove("suspense", "decidido");
     if (zoom) { zoom.cancel(); zoom = null; }
+    if (zoom2) { zoom2.cancel(); zoom2 = null; }
   }
 
   function comecar(deNovo) {
@@ -167,6 +202,8 @@
     aliviar();
     secao.classList.remove("perguntando");
     secao.removeAttribute("data-casa");
+    velas("acender", 0);
+    velas("mostrar", false);
     if (!tela.hidden) {
       // sai da tela do resultado antes de recolhê-la
       irAte(secao);
@@ -184,6 +221,9 @@
     campo.addEventListener("input", () => { chapeu("reagir", campo.value.length > 12 ? "surpreso" : "ouvindo", 60000); chapeu("olhar"); });
     const botaoMagico = criar("button", { type: "submit", class: "magico" }, criar("span", { class: "magico-miolo" }, icone("chapeu"), "Colocar o chapéu"));
     cintilar(botaoMagico);
+    // o giro da borda só roda enquanto o botão está na tela
+    if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => botaoMagico.classList.toggle("vivo", e.isIntersecting)).observe(botaoMagico);
+    else botaoMagico.classList.add("vivo");
     const form = criar("form", { class: "chapeu-form" },
       criar("label", { for: "nome-bruxo" }, "Como devo chamar você?"),
       campo,
@@ -216,10 +256,13 @@
     const opcoes = q.opcoes.map((o) => [Math.random(), o]).sort((a, b) => a[0] - b[0]).map(([, [casa, texto]]) =>
       criar("button", { type: "button", class: "opcao", onclick: () => {
         respostas.push({ pergunta: q.texto, resposta: texto, casa });
+        if (window.Sons) window.Sons.tocar("resposta");
         dizer("resposta", REACOES[(respostas.length - 1) % REACOES.length]);
         perguntar(true);
       } }, texto));
-    const partes = [andamento(respostas.length), criar("p", { class: "conta" }, n > 6 ? "Uma última pergunta" : `Pergunta ${n} de 6`), titulo, criar("div", { class: "opcoes" }, ...opcoes)];
+    velas("mostrar", true);
+    velas("acender", Math.min(6, respostas.length));
+    const partes = [criar("p", { class: "conta so-leitor" }, n > 6 ? "Uma última pergunta" : `Pergunta ${n} de 6`), titulo, criar("div", { class: "opcoes" }, ...opcoes)];
     if (respostas.length) partes.push(botao("Voltar", () => { respostas.pop(); dizer("voltar", "desconfiado"); perguntar(true); }, "acao leve", "voltar"));
     mostrar(...partes);
   }
@@ -258,15 +301,26 @@
     ];
   }
 
-  /* o zoom lento: chapéu e mesa vêm para o meio e crescem juntos */
+  /* o zoom lento é a câmera: ela anda até o chapéu e o deixa no centro da tela.
+     Tudo o que está na cena (mesa, velas, parede) acompanha, cada um com a sua profundidade */
   function aproximar(duracao) {
-    const r = palco.getBoundingClientRect(), s = secao.getBoundingClientRect();
+    const s = secao.getBoundingClientRect();
     const estreito = innerWidth < 960;
-    const dx = s.left + s.width / 2 - (r.left + r.width / 2);
-    const dy = s.top + s.height * 0.5 - (r.top + r.height / 2);
-    const em = (k, escala) => ({ transform: `translate(${dx * k}px, ${dy * k}px) scale(${escala})` });
-    palco.style.transformOrigin = "50% 62%";
-    zoom = palco.animate([{ ...em(0, 1), offset: 0 }, { ...em(1, 1.02), offset: 0.12, easing: "linear" }, { ...em(1, estreito ? 1.45 : 1.14), offset: 1 }], { duration: duracao, easing: "cubic-bezier(.4,0,.4,1)", fill: "forwards" });
+    const chapeu3d = palco.querySelector(".chapeu-3d, .chapeu"), r = palco.getBoundingClientRect(), h = chapeu3d.getBoundingClientRect();
+    // o rosto do chapéu, em fração do quadrado do modelo
+    const px = h.left + h.width * 0.47, py = h.top + h.width * 0.55;
+    const alvoX = s.left + s.width / 2, alvoY = s.top + s.height * (estreito ? 0.46 : 0.5);
+    const ampliar = estreito ? 1.45 : 1.3;
+    const mover = (k) => ({ dx: (alvoX - px) * k, dy: (alvoY - py) * k });
+    palco.style.transformOrigin = `${px - r.left}px ${py - r.top}px`;
+    const q = (k, esc) => { const m = mover(k); return { transform: `translate(${m.dx}px, ${m.dy}px) scale(${esc})` }; };
+    zoom = palco.animate([{ ...q(0, 1), offset: 0 }, { ...q(0.1, 1.01), offset: 0.1, easing: "linear" }, { ...q(1, ampliar), offset: 1 }], { duration: duracao, easing: "cubic-bezier(.4,0,.35,1)", fill: "forwards" });
+    // a parede está mais longe: só cresce um pouco, sem sair do lugar (senão as bordas dela apareceriam)
+    const parede = secao.querySelector(".parede-salao");
+    if (parede) {
+      parede.style.transformOrigin = `${px - s.left}px ${py - s.top}px`;
+      zoom2 = parede.animate([{ transform: "none" }, { transform: `scale(${1 + (ampliar - 1) * 0.35})` }], { duration: duracao, easing: "cubic-bezier(.4,0,.35,1)", fill: "forwards" });
+    }
   }
 
   function revelar() {
@@ -277,6 +331,8 @@
     const final = parado ? 2400 : 15200;
     secao.classList.add("suspense");
     secao.classList.remove("perguntando");
+    if (window.Sons && !parado) window.Sons.tocar("suspense");
+    velas("acender", 6);
     secao.scrollTop = 0;
     mostrar(criar("p", { class: "so-leitor-vivo", role: "status", tabindex: "-1", "data-foco": "" }, "O chapéu está pensando."));
     const falas = roteiro(c);
@@ -288,6 +344,7 @@
     }
     depois(final, () => {
       secao.classList.add("decidido");
+      if (window.Sons) { window.Sons.parar("suspense", 1.4); window.Sons.tocar("revelacao"); }
       window.CasaSorteada = c;
       dispatchEvent(new CustomEvent("casa", { detail: c }));
       secao.dataset.casa = c;

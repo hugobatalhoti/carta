@@ -20,7 +20,7 @@ window.Carta = (function () {
 
   /* Baixa tudo aos poucos (primeiro um a cada 8, para o scroll já responder)
      e mantém decodificados só os quadros em volta do atual. */
-  function Sequencia({ nome, total, atras, frente }) {
+  function Sequencia({ nome, total, atras, frente, fora }) {
     const arquivos = new Array(total);
     const prontos = new Map();
     const pedidos = new Set();
@@ -66,6 +66,16 @@ window.Carta = (function () {
         if (i < 0) return;
         ativos++;
         pedidos.add(i);
+        if (fora) {
+          // um worker decodifica e guarda o quadro como textura; a página só recebe o aviso
+          fora.pedir(i, arquivos[i], (ok) => {
+            if (ok) { prontos.set(i, { i }); aoMudar(); }
+            pedidos.delete(i);
+            ativos--;
+            bombear();
+          });
+          continue;
+        }
         createImageBitmap(arquivos[i]).then((bmp) => {
           prontos.set(i, bmp);
           aoMudar();
@@ -77,13 +87,16 @@ window.Carta = (function () {
       }
     }
 
+    const longe = (k) => (k - centro) * sentido;
+
     function ir(i) {
       if (i !== centro) sentido = i > centro ? 1 : -1;
       centro = i;
+      if (fora) fora.janela(centro, sentido, atras, frente);
       for (const [k, bmp] of prontos) {
-        const d = (k - centro) * sentido;
+        const d = longe(k);
         if (d > frente + 4 || d < -atras - 4) {
-          bmp.close();
+          if (fora) fora.soltar(k); else bmp.close();
           prontos.delete(k);
         }
       }
@@ -161,5 +174,64 @@ window.Carta = (function () {
     return { medir, pintar, enquadrar, ponto, caixa, tamanho: () => [L, A] };
   }
 
-  return { formato, reduzir, limitar, trecho, roteiro, blob, Sequencia, Tela };
+  /* A mesma tela, desenhada em WebGL por um worker (só no computador): os quadros ficam como texturas
+     na placa de vídeo, decodificados e enviados enquanto a pessoa rola, e cada desenho é uma única
+     passada, com a fusão entre dois quadros, o enquadramento e a saturação no shader. */
+  function TelaGL(canvas, palco, fonte, visivel) {
+    if (typeof Worker === "undefined" || !canvas.transferControlToOffscreen) return null;
+    try { if (!new OffscreenCanvas(1, 1).getContext("webgl2")) return null; } catch (e) { return null; }
+    const worker = new Worker("js/carta-worker.js");
+    const esperando = new Map();
+    worker.onmessage = ({ data }) => {
+      if (data.t === "fim") {
+        const f = esperando.get(data.i);
+        esperando.delete(data.i);
+        if (data.erro) console.error(data.erro);
+        if (f) f(data.ok);
+      } else if (data.t === "falhou") console.error("carta:", data.erro);
+    };
+    const fora = canvas.transferControlToOffscreen();
+    worker.postMessage({ t: "iniciar", canvas: fora }, [fora]);
+
+    const caixa = { x: 0, y: 0, w: 0, h: 0 };
+    let L = 0, A = 0, dpr = 1, saturacao = 1;
+
+    function medir() {
+      L = palco.clientWidth;
+      A = palco.clientHeight;
+      const k = Math.min(Math.max(L / fonte.w, A / fonte.h), A / (fonte.h * visivel));
+      caixa.w = fonte.w * k;
+      caixa.h = fonte.h * k;
+      caixa.x = (L - caixa.w) / 2;
+      caixa.y = (A - caixa.h) / 2;
+      dpr = Math.min(devicePixelRatio || 1, 2, Math.max(1, 1 / k));
+      worker.postMessage({ t: "tamanho", w: Math.round(L * dpr), h: Math.round(A * dpr) });
+    }
+
+    const ajuste = { s: 1, dy: 0, cx: 0, cy: 0 };
+    const enquadrar = (s, dy, cx, cy) => Object.assign(ajuste, { s, dy, cx, cy });
+
+    function pintar(img, segunda, quanto) {
+      const { s, dy, cx, cy } = ajuste;
+      const x = cx + (caixa.x - cx) * s, y = cy + dy + (caixa.y - cy) * s, w = caixa.w * s, h = caixa.h * s;
+      worker.postMessage({
+        t: "pintar", a: img.i, b: segunda ? segunda.i : -1, quanto,
+        caixa: [x * dpr, y * dpr, w * dpr, h * dpr],
+        lados: [x > 0.5 ? 1 : 0, y > 0.5 ? 1 : 0, x + w < L - 0.5 ? 1 : 0, y + h < A - 0.5 ? 1 : 0],
+        borda: Math.min(L, A) * 0.16 * dpr, cor: saturacao,
+      });
+    }
+
+    const ponto = ([u0, v0]) => [caixa.x + u0 * caixa.w, caixa.y + v0 * caixa.h];
+    return {
+      medir, pintar, enquadrar, ponto, caixa, tamanho: () => [L, A],
+      saturar: (v) => { saturacao = v; },
+      /* o que a Sequencia usa para mandar e tirar quadros do worker */
+      pedir: (i, arquivo, feito) => { esperando.set(i, feito); worker.postMessage({ t: "quadro", i, blob: arquivo }); },
+      soltar: (i) => worker.postMessage({ t: "soltar", i }),
+      janela: (centro, sentido, atras, frente) => worker.postMessage({ t: "janela", centro, sentido, atras, frente }),
+    };
+  }
+
+  return { formato, reduzir, limitar, trecho, roteiro, blob, Sequencia, Tela, TelaGL };
 })();

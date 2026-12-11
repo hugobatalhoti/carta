@@ -46,6 +46,7 @@ html { font-size: clamp(15px, calc(12px + .33vw), 23px); background: var(--fundo
 }
 /* menos amarelo enquanto a interface está na frente */
 .palco .tela { filter: saturate(calc(1 - .24 * var(--hero, 0))); }
+.palco .tela.gl { filter: none; }
 
 /* ---------- hero ---------- */
 .capa {

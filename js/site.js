@@ -1,6 +1,6 @@
 /* Introdução automática, capa do site e a cena contínua pelo scroll: carta, mapa e jornal. */
 (function () {
-  const { formato, reduzir, limitar, trecho, roteiro, Sequencia, Tela } = Carta;
+  const { formato, reduzir, limitar, trecho, roteiro, Sequencia, Tela, TelaGL } = Carta;
   const suave = (v) => v * v * (3 - 2 * v);
   const raiz = document.documentElement;
   const $ = (s) => document.querySelector(s);
@@ -24,8 +24,10 @@
     yAntes = scrollY;
     if (!d) return;
     subiu = d < 0 ? subiu - d : 0;
-    if (d > 0 || scrollY < innerHeight * 0.6) topo.classList.add("fora");
-    else if (subiu > 30) topo.classList.remove("fora");
+    // só mexe na classe quando ela muda: reaplicar a mesma classe a cada rolagem recalculava o estilo da página inteira
+    const escondido = topo.classList.contains("fora");
+    if (d > 0 || scrollY < innerHeight * 0.6) { if (!escondido) topo.classList.add("fora"); }
+    else if (subiu > 30 && escondido) topo.classList.remove("fora");
   }, { passive: true });
   const marcador = $(".marcador");
   const ASSUNTOS = ["", "A capa", "A estreia", "O elenco"];
@@ -159,7 +161,10 @@
   async function carregar() {
     meta = await fetch(dir + "meta.json").then((r) => r.json());
     marcas = meta.quadros.marcas;
-    quadros = Sequencia({ nome: nomeQ, total: meta.quadros.total, atras: formato === "m" ? 8 : 10, frente: formato === "m" ? 26 : 36 });
+    // no computador os quadros vão direto para a placa de vídeo; no celular segue o desenho de sempre
+    if (formato === "d") { try { tela = TelaGL(canvas, palco, meta.quadros, 0.88); } catch (e) { console.error(e); tela = null; } }
+    if (tela) canvas.classList.add("gl");
+    quadros = Sequencia({ nome: nomeQ, total: meta.quadros.total, atras: formato === "m" ? 8 : 10, frente: formato === "m" ? 26 : 36, fora: tela });
     quadros.aoMudar(() => { desenhado = ""; });
     passo(0.15);
     video.src = `assets/video/intro-${formato}.mp4`;
@@ -292,6 +297,7 @@
       encAtual = 1;
       desceAtual = 0;
       palco.style.setProperty("--hero", k.toFixed(3));
+      if (tela.saturar) tela.saturar(1 - 0.24 * k);
       tela.enquadrar(1 + (hero.s - 1) * k, hero.dy * k, hero.cx, hero.cy);
       desenhado = "";
       if (emIntro) enquadrarVideo(k);
@@ -349,6 +355,7 @@
       if (kHero !== 0 && !emIntro) {
         kHero = 0;
         palco.style.setProperty("--hero", "0");
+        if (tela.saturar) tela.saturar(1);
         tela.enquadrar(1, 0, hero.cx, hero.cy);
       }
     }
@@ -402,7 +409,7 @@
   carregar().then(() => {
     const q = meta.quadros;
     ROTEIRO_Q = [[0, 0], [0.01, 0], [0.6, marcas.aberta], [1, marcas.fim]];
-    tela = Tela(canvas, palco, q, 0.88);
+    tela = tela || Tela(canvas, palco, q, 0.88);
     lenis = new Lenis({ autoRaf: false, lerp: 0.085, syncTouch: true, wheelMultiplier: 0.85 });
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.lagSmoothing(0);

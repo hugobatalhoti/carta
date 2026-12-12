@@ -20,6 +20,11 @@ window.Carta = (function () {
 
   /* Baixa tudo aos poucos (primeiro um a cada 8, para o scroll já responder)
      e mantém decodificados só os quadros em volta do atual. */
+  /* a pessoa está rolando? (último gesto há menos de 0,7 s). O carregamento em segundo plano espera por ela. */
+  let ultimoGesto = -1e9;
+  ["wheel", "touchmove", "keydown", "pointerdown"].forEach((t) => addEventListener(t, () => { ultimoGesto = performance.now(); }, { passive: true, capture: true }));
+  const rolando = () => performance.now() - ultimoGesto < 700;
+  const parada = (ms = 900) => performance.now() - ultimoGesto > ms;
   function Sequencia({ nome, total, atras, frente, fora }) {
     const arquivos = new Array(total);
     const prontos = new Map();
@@ -64,6 +69,9 @@ window.Carta = (function () {
           if (baixando >= limite) { await new Promise((r) => setTimeout(r, 150)); continue; }
           const i = proximoBaixar();
           if (i < 0) return;
+          // rolando: só o que a carta vai mostrar logo; o resto espera a pessoa parar
+          const d = (i - centro) * sentido;
+          if (rolando() && (d > frente || d < -atras)) { await new Promise((r) => setTimeout(r, 250)); continue; }
           voando.add(i);
           baixando++;
           try { arquivos[i] = await blob(nome(i)); } catch (e) { console.error(e); voando.delete(i); baixando--; continue; }
@@ -259,5 +267,5 @@ window.Carta = (function () {
     };
   }
 
-  return { formato, reduzir, limitar, trecho, roteiro, blob, Sequencia, Tela, TelaGL };
+  return { formato, reduzir, limitar, trecho, roteiro, blob, Sequencia, Tela, TelaGL, rolando, parada };
 })();

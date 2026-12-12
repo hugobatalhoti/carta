@@ -192,21 +192,19 @@
   /* depois da introdução, em tempo ocioso: cria e carrega mapa, folder e jornal */
   /* o mapa, a pasta e o jornal são pesados (compilar sombreadores, subir texturas): cada etapa só começa
      quando a pessoa para de rolar por um instante, para nunca atrapalhar a abertura nem a carta */
-  let ultimoGesto = 0;
-  ["wheel", "touchmove", "keydown", "pointerdown"].forEach((t) => addEventListener(t, () => { ultimoGesto = performance.now(); }, { passive: true, capture: true }));
   const quieto = (minimo = 0) => new Promise((ok) => {
     const t0 = performance.now();
     const olhar = () => {
       const agora = performance.now();
       // o mapa só aparece depois da carta (a partir de 3,95 telas): se a pessoa chegou perto sem parar, não dá mais para esperar
       const apertado = lenis.animatedScroll > innerHeight * (PARTE.carta - 1.1) || agora - t0 > 40000;
-      if ((agora - ultimoGesto > 900 && agora - t0 > minimo) || apertado) ok(); else setTimeout(olhar, 250);
+      if ((Carta.parada(900) && agora - t0 > minimo) || apertado) ok(); else setTimeout(olhar, 250);
     };
     olhar();
   });
   async function preparar3d() {
     if (mapa) return;
-    await quieto(7000);
+    await quieto(3500);
     mapa = Mapa(canvasMapa, palco);
     folder = mapa && Folder(mapa.gl, palco);
     gazeta = mapa && Jornal(mapa.gl, palco, folder);
@@ -501,7 +499,7 @@
     pos3d = () => {
       pos3d = null;
       const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-      idle(() => { preparar3d(); setTimeout(() => dispatchEvent(new Event("carga-livre")), 20000); }, { timeout: 1500 });
+      idle(() => { preparar3d(); setTimeout(() => quieto(0).then(() => dispatchEvent(new Event("carga-livre"))), 20000); }, { timeout: 1500 });
     };
     if (temVideo) comecarIntro();
     else {

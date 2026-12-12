@@ -5,7 +5,9 @@ window.Portal = (function () {
   const canvas = document.createElement("canvas");
   canvas.className = "portal";
   canvas.setAttribute("aria-hidden", "true");
-  const gl = !parado && canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+  // o contexto 3D e o sombreador (≈0,5 s de espera da GPU) só são criados quando a página está ociosa,
+  // ou no primeiro clique, se ele vier antes: nada disso trava a carga nem a introdução
+  let gl = null, montado = false;
   const u = {};
   let ocupado = false;
 
@@ -46,7 +48,12 @@ window.Portal = (function () {
       gl_FragColor = vec4(cor * alfa, alfa);
     }`;
 
-  if (gl) {
+  function montar() {
+    if (montado) return;
+    montado = true;
+    if (parado) return;
+    gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) return;
     const programa = gl.createProgram();
     [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(([tipo, fonte]) => {
       const s = gl.createShader(tipo);
@@ -63,6 +70,11 @@ window.Portal = (function () {
     ["res", "origem", "k", "abrindo", "tempo"].forEach((n) => (u[n] = gl.getUniformLocation(programa, n)));
     document.body.append(canvas);
   }
+  setTimeout(function esperar() {
+    if (montado) return;
+    if (window.Carta && !window.Carta.parada(900)) return setTimeout(esperar, 500);
+    (window.requestIdleCallback || setTimeout)(montar);
+  }, 6000);
 
   const suave = (v) => v * v * (3 - 2 * v);
   function fase(duracao, abrindo, inicio) {
@@ -83,6 +95,7 @@ window.Portal = (function () {
   const quadros = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
 
   async function ir(x, y, trocar) {
+    montar();
     if (!gl) return trocar();
     if (ocupado) return;
     ocupado = true;

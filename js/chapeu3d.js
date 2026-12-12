@@ -146,7 +146,11 @@
   async function carregar() {
     const [meta, bin, imCor, imNor, imGrao, imGraoCor] = await Promise.all([
       fetch(DIR + "modelo.json").then((r) => r.json()),
-      fetch(DIR + "modelo.bin").then((r) => r.arrayBuffer()),
+      // o modelo viaja compactado sem perda (3 MB em vez de 13,7 MB) e é aberto aqui; sem suporte, baixa o original
+      (typeof DecompressionStream === "function"
+        ? fetch(DIR + "modelo.bin.gz").then((r) => { if (!r.ok) throw new Error("gz"); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); })
+        : Promise.reject(new Error("sem DecompressionStream"))
+      ).catch(() => fetch(DIR + "modelo.bin").then((r) => r.arrayBuffer())),
       abrir(DIR + "cor.webp"), abrir(DIR + "normal.webp"), abrir(DIR + "grao.webp"), abrir(DIR + "grao-cor.webp"),
     ]);
     programa = gl.createProgram();

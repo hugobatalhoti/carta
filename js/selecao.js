@@ -120,8 +120,9 @@
   // sorteia sem repetir a anterior do mesmo tipo
   function sortear(tipo) {
     const lista = FALAS[tipo];
-    let i;
-    do { i = Math.floor(Math.random() * lista.length); } while (i === ultima[tipo]);
+    let i = 0;
+    // com uma frase só não há o que sortear (antes, aqui, o laço nunca terminava e a aba congelava)
+    if (lista.length > 1) { i = Math.floor(Math.random() * (lista.length - 1)); if (i >= ultima[tipo]) i++; }
     ultima[tipo] = i;
     return lista[i].replace("{nome}", nome);
   }
@@ -152,12 +153,17 @@
   /* a escalada: 1-2 reclama · 3-4 bravo · 5-6 a mesa vibra · 7 o tapa · 8 o aviso · 9 volta ao início.
      A cada toque caem floquinhos de poeira; as velas balançam */
   let toques = 0, esfria, indo = false;
+  /* as animações de tremor e vibração ficam guardadas: a nova cancela a anterior, nunca se acumulam */
+  let tremores = [];
+  const guardar = (anims) => { tremores = tremores.filter((a) => a.playState === "running"); tremores.push(...anims); };
+  const limparTremores = () => { tremores.forEach((a) => a.cancel()); tremores = []; };
   function tremer(forca) {
     if (parado) return;
+    limparTremores();
     const alvos = palco.querySelectorAll(".mesa, .chapeu-3d, .chapeu");
     const a = 3 + forca * 7;
     const passos = [0, -1, 0.9, -0.7, 0.6, -0.4, 0.25, -0.12, 0].map((k, i, l) => ({ transform: `translate(${(k * a).toFixed(2)}px, ${(Math.abs(k) * a * 0.35 * (i % 2 ? -1 : 1)).toFixed(2)}px) rotate(${(k * forca * 0.35).toFixed(3)}deg)`, offset: i / (l.length - 1) }));
-    alvos.forEach((e) => e.animate(passos, { duration: 560 + forca * 340, easing: "ease-out" }));
+    guardar([...alvos].map((e) => e.animate(passos, { duration: 560 + forca * 340, easing: "ease-out" })));
   }
   function dito(tipo, expressao, ms) {
     const frase = sortear(tipo);
@@ -171,9 +177,10 @@
   /* a mesa e o chapéu vibram rápido, de raiva */
   function vibrar(ms, a) {
     if (parado) return;
-    palco.querySelectorAll(".mesa, .chapeu-3d, .chapeu").forEach((e) => e.animate(
+    limparTremores();
+    guardar([...palco.querySelectorAll(".mesa, .chapeu-3d, .chapeu")].map((e) => e.animate(
       [{ transform: `translate(${a}px, 0)` }, { transform: `translate(${-a}px, ${a * 0.4}px)` }],
-      { duration: 52, iterations: Math.round(ms / 52), easing: "linear" }));
+      { duration: 52, iterations: Math.min(40, Math.round(ms / 52)), easing: "linear" })));
   }
   /* o tapa: a tela inteira da seleção leva o tranco */
   function tapa() {
@@ -190,15 +197,22 @@
     indo = true;
     toques = 0;
     dito("eavisei", "decisao", 1400);
+    clearTimeout(esfria);
+    limparTremores();
+    // desmonte completo: a tinta cobre a tela e a página é recarregada do zero (nada do estado antigo sobra:
+    // animações, ouvintes, texturas e contextos 3D são todos descartados pelo navegador)
     setTimeout(() => {
-      const volta = document.querySelector('.topo a[href="#inicio"]');
-      if (volta) volta.click();
-      else if (window.abertura) window.abertura.lenis.scrollTo(0, { duration: 2.4 });
-      setTimeout(() => { indo = false; }, 3000);
+      const recarregar = () => { try { history.scrollRestoration = "manual"; } catch (e) {} scrollTo(0, 0); location.reload(); return new Promise(() => {}); };
+      if (window.Portal) window.Portal.ir(innerWidth / 2, innerHeight * 0.55, recarregar); else recarregar();
     }, 1100);
   }
+  let ultimoToque = 0;
   function cutucar() {
     if (secao.classList.contains("suspense") || indo) return;
+    // toques muito seguidos (menos de 260 ms) contam como um só
+    const agora = performance.now();
+    if (agora - ultimoToque < 260) return;
+    ultimoToque = agora;
     toques++;
     clearTimeout(esfria);
     esfria = setTimeout(() => { toques = 0; }, 6000);
@@ -237,12 +251,14 @@
     secao.classList.remove("perguntando");
     secao.removeAttribute("data-casa");
     velas("acender", 0);
-    velas("mostrar", false);
+    velas("mostrar", true);
     if (!tela.hidden) {
       // sai da tela do resultado antes de recolhê-la
       irAte(secao);
       setTimeout(() => {
         tela.hidden = true;
+        const velho = tela.querySelector(".estandarte .bandeira");
+        if (velho && velho.descartar) velho.descartar();
         tela.querySelector(".estandarte").replaceChildren();
         if (window.abertura) window.abertura.lenis.resize();
       }, 1500);
@@ -405,6 +421,8 @@
     tela.querySelector("h2").textContent = casa.nome;
     // uma frase por linha; palavras curtas ficam coladas à seguinte e a última palavra de cada frase gruda na anterior (nada solto no fim da linha)
     tela.querySelector(".texto-casa").replaceChildren(...casa.texto.split(/(?<=[.!?])\s+/).map((f) => criar("span", { class: "frase" }, f.replace(/(^| )(\S{1,3}) /g, "$1$2\u00A0").replace(/ (\S+)$/, "\u00A0$1"))));
+    const velho = tela.querySelector(".estandarte .bandeira");
+    if (velho && velho.descartar) velho.descartar();
     tela.querySelector(".estandarte").replaceChildren(Bandeira.criar(c, "Estandarte da casa " + casa.nome));
     aviso = criar("p", { class: "nota", role: "status" });
     tela.querySelector(".lembrancas").replaceChildren(

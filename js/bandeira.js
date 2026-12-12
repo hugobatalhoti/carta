@@ -130,7 +130,9 @@
       }
       vec4 base = texture(arte, uv);
       if (base.a < 0.5) discard;
-      vec3 n = normalize(cross(dFdx(pos), dFdy(pos)));
+      vec3 cr = cross(dFdx(pos), dFdy(pos));
+      float comp = length(cr);
+      vec3 n = comp > 1e-9 ? cr / comp : vec3(0.0, 0.0, 1.0);
       if (n.z < 0.0) n = -n;
       n.y = -n.y;
       float chama = 0.965 + 0.025 * sin(t * 7.3) + 0.015 * sin(t * 12.7);
@@ -205,9 +207,11 @@
               ay += f * m.vy * 5;
             }
           }
-          const nx = px + (px - a[k]) * AMORTECE + ax * h * h;
-          const ny = py + (py - a[k + 1]) * AMORTECE + ay * h * h;
-          const nz = pz + (pz - a[k + 2]) * AMORTECE + az * h * h;
+          // a velocidade de cada massa tem teto: o tecido nunca "dispara"
+          const lim = (v) => (v > 0.04 ? 0.04 : v < -0.04 ? -0.04 : v);
+          const nx = px + lim((px - a[k]) * AMORTECE + ax * h * h);
+          const ny = py + lim((py - a[k + 1]) * AMORTECE + ay * h * h);
+          const nz = pz + lim((pz - a[k + 2]) * AMORTECE + az * h * h);
           a[k] = px; a[k + 1] = py; a[k + 2] = pz;
           x[k] = nx; x[k + 1] = ny; x[k + 2] = nz;
         }
@@ -233,6 +237,20 @@
     // primeiro o pano assenta com o próprio peso; o repouso passa a ser essa posição
     for (let s = 0; s < 500; s++) passo(1 / 120);
     const base = Float32Array.from(x);
+    /* guarda de segurança: nenhuma massa fica fora de uma caixa em torno do repouso (para os lados, para baixo e,
+       principalmente, para trás ou para a frente, onde o tecido atravessaria a parede) nem com valor inválido */
+    const LIM = [0.12, 0.06, 0.2];
+    const LIMZ_TRAS = -0.1;
+    function guardar() {
+      for (let k = 0; k < N; k++) {
+        for (let c = 0; c < 3; c++) {
+          const o = k * 3 + c, d = x[o] - base[o];
+          if (!(d === d) || !isFinite(d)) { x[o] = base[o]; a[o] = base[o]; continue; }
+          const lo = c === 2 ? LIMZ_TRAS : -LIM[c], hi = LIM[c];
+          if (d > hi) { x[o] = base[o] + hi; } else if (d < lo) { x[o] = base[o] + lo; }
+        }
+      }
+    }
     calma = false;
     tempo = 0;
 
@@ -242,6 +260,7 @@
       if (performance.now() - m.t > 140) m.vivo = false;
       const n = Math.max(1, Math.min(4, Math.round(dt * 120)));
       for (let s = 0; s < n; s++) passo(dt / n);
+      guardar();
     }
 
     /* grade da simulação -> vértices da malha desenhada */
@@ -312,7 +331,8 @@
     // o mouse não dá tranco: só sobe ou desce, devagar, a força da ondulação
     let alvo = 0, forca = 0, onde = 0.5, ondeAlvo = 0.5, dentro = false, xAntes = null;
     function quadro(agora) {
-      if (!canvas.isConnected || !visivel) { rodando = false; return; }
+      if (!canvas.isConnected) { rodando = false; soltar(); return; }
+      if (!visivel) { rodando = false; return; }
       const dt = Math.min(0.033, (agora - antes) / 1000) || 0.016;
       antes = agora;
       if (sim) sim.avancar(dt);
@@ -341,22 +361,31 @@
       requestAnimationFrame(quadro);
     }
     const acordar = () => { if (!rodando && visivel) { rodando = true; requestAnimationFrame(quadro); } };
-    new IntersectionObserver(([e]) => { visivel = e.isIntersecting; acordar(); }).observe(canvas);
+    /* cada estandarte novo cria um contexto 3D; quando ele sai da página, o contexto é devolvido ao navegador
+       (senão, refazendo o questionário várias vezes, o Chrome passa do limite de contextos e derruba os que estão em uso) */
+    let solto = false;
+    function soltar() {
+      if (solto) return;
+      solto = true;
+      try { io.disconnect(); const e = gl.getExtension("WEBGL_lose_context"); if (e) e.loseContext(); } catch (e) { /* já perdido */ }
+    }
+    const io = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (!canvas.isConnected) soltar(); else acordar(); });
+    io.observe(canvas);
     if (!parado) {
       canvas.addEventListener("pointermove", (e) => {
         const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-        ondeAlvo = Math.max(0, Math.min(1, (x - 0.5) * 1.4 + 0.5));
+        ondeAlvo = Math.max(0, Math.min(1, (x - 0.5) * 1.52 + 0.5));
         if (xAntes !== null) alvo = Math.min(1, alvo + Math.abs(x - xAntes) * 2.2);
         xAntes = x;
         dentro = true;
         if (sim) {
           const y = (e.clientY - r.top) / r.height, m = sim.mouse, agora = performance.now();
-          // do canvas (140% da largura do pano) para as unidades do pano
-          const cx = (x - 0.5) * 1.4, cy = y * (A / L) * 1.05;
+          // da tela de desenho (152% da largura e 1,0857 da altura do pano) para as unidades do pano
+          const cx = (x - 0.5) * 1.52, cy = y * (A / L) * 1.14;
           const dt = Math.max(0.008, (agora - m.t) / 1000);
           if (m.vivo) {
-            m.vx += ((cx - m.x) / dt - m.vx) * 0.5;
-            m.vy += ((cy - m.y) / dt - m.vy) * 0.5;
+            m.vx += (Math.max(-3.5, Math.min(3.5, (cx - m.x) / dt)) - m.vx) * 0.5;
+            m.vy += (Math.max(-3.5, Math.min(3.5, (cy - m.y) / dt)) - m.vy) * 0.5;
           }
           m.x = cx; m.y = cy; m.t = agora; m.vivo = true;
         }
@@ -364,6 +393,7 @@
       canvas.addEventListener("pointerleave", () => { dentro = false; xAntes = null; if (sim) sim.mouse.vivo = false; });
     }
     return {
+      soltar,
       desenrolar(atraso = 0) {
         inicio = performance.now() + atraso;
         if (!parado) setTimeout(() => (alvo = 0.6), atraso + 2300);
@@ -387,6 +417,8 @@
       if (pedido !== null) pano.desenrolar(pedido);
     });
     caixa.desenrolar = (atraso) => { pedido = atraso; if (pano) pano.desenrolar(atraso); };
+    // devolve o contexto 3D ao navegador (chamado quando o estandarte é trocado por outro)
+    caixa.descartar = () => { pedido = null; if (pano && pano.soltar) pano.soltar(); };
     return caixa;
   }
 

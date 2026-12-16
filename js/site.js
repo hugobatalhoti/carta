@@ -3,6 +3,8 @@
   const { formato, reduzir, limitar, trecho, roteiro, Sequencia, Tela, TelaGL } = Carta;
   const suave = (v) => v * v * (3 - 2 * v);
   const raiz = document.documentElement;
+  const pc = formato === "d";
+  const param = new URLSearchParams(location.search);
   const $ = (s) => document.querySelector(s);
   const barra = $(".espera-barra span");
   const dir = `assets/${formato}/`;
@@ -48,7 +50,8 @@
     video.pause();
     palco.classList.remove("em-intro");
     capa.classList.remove("fora");
-    if (lenis) lenis.start();
+    if (lenis && !trancada()) lenis.start();
+    else if (lenis) lenis.stop();
     inicioHero = performance.now();
     if (pos3d) pos3d();
     quadros && quadros.liberar && quadros.liberar(4);
@@ -154,6 +157,11 @@
 
   // onde cada parte termina, em alturas de tela de scroll
   const PARTE = { capa: 0.6, carta: 3.8, entrada: 3.95, mergulho: 4.7, abre: 6.6, mapa: 9.0 };
+  // no computador a carta pede menos giros; o que vem depois dela fica do mesmo tamanho
+  if (pc) {
+    const carta = Math.max(1.4, Math.min(5, parseFloat(param.get("distancia")) || 2.6)), corte = PARTE.carta - carta;
+    for (const n of ["carta", "entrada", "mergulho", "abre", "mapa"]) PARTE[n] -= corte;
+  }
   const SAIDA = 0.08;                // um respiro no escuro antes do corredor
   const TOTAL = PARTE.mapa + Jornal.duracao + SAIDA;
   // a página já ocupa a altura final antes de o GSAP prender o palco: nada de baixo parece "perto" e carrega cedo demais
@@ -164,15 +172,24 @@
   async function carregar() {
     meta = await fetch(dir + "meta.json").then((r) => r.json());
     marcas = meta.quadros.marcas;
-    // no computador os quadros vão direto para a placa de vídeo; no celular segue o desenho de sempre
-    if (formato === "d") { try { tela = TelaGL(canvas, palco, meta.quadros, 0.88); } catch (e) { console.error(e); tela = null; } }
-    if (tela) canvas.classList.add("gl");
-    quadros = Sequencia({ nome: nomeQ, total: meta.quadros.total, atras: formato === "m" ? 8 : 10, frente: formato === "m" ? 26 : 36, fora: tela });
+    // no computador, vídeo decodificado pela placa; se não der, os quadros em imagem (abaixo)
+    if (pc && param.get("motor") !== "imagens") tela = await Carta.TelaVideo(canvas, palco, meta, dir, 0.88);
+    if (tela) {
+      canvas.classList.add("gl");
+      // nada de baixar os 757 quadros: estes três métodos são tudo o que o resto da página usa
+      quadros = { carregar: () => tela.pronta, aoMudar() {}, ir() {}, liberar() {} };
+    } else if (formato === "d") { try { tela = TelaGL(canvas, palco, meta.quadros, 0.88); } catch (e) { console.error(e); tela = null; } }
+    if (tela && !tela.video) canvas.classList.add("gl");
+    if (!quadros) quadros = Sequencia({ nome: nomeQ, total: meta.quadros.total, atras: formato === "m" ? 8 : 10, frente: formato === "m" ? 26 : 36, fora: tela });
     quadros.aoMudar(() => { desenhado = ""; });
-    passo(0.15);
+    if (!tela || !tela.video) passo(0.15);
     // só o essencial antes de mostrar a hero: o primeiro quadro, a fonte e, se chegar a tempo, o vídeo
-    await quadros.carregar(1);
-    passo(0.5);
+    try { await quadros.carregar(1); } catch (e) {
+      // o vídeo falhou neste aparelho: recarrega uma vez pelo caminho antigo, de imagens
+      if (tela && tela.video) { param.set("motor", "imagens"); location.replace("?" + param); await new Promise(() => {}); }
+      throw e;
+    }
+    passo(0.75);
     quadros.ir(0);
     // o vídeo só começa a baixar depois do essencial, para não disputar a rede com ele
     video.src = `assets/video/intro-${formato}.mp4`;
@@ -180,19 +197,65 @@
       video.addEventListener("canplaythrough", () => ok(true), { once: true });
       video.addEventListener("error", () => ok(false), { once: true });
     });
-    passo(0.6);
     await Promise.race([document.fonts.ready, new Promise((ok) => setTimeout(ok, 900))]);
-    passo(0.85);
+    passo(0.8);
     // o vídeo tem até 2,5 s (contados desde a abertura da página); se não chegar, a hero aparece sem ele
     const restante = Math.max(0, 2200 - performance.now());
     temVideo = await Promise.race([videoPronto, new Promise((ok) => setTimeout(() => ok(false), restante))]);
-    passo(1);
+    passo(0.85);
+  }
+
+  /* ---------- a carta chega depois da primeira tela ---------- */
+  // o vídeo (cerca de 49 MB) só baixa quando a pessoa tenta rolar ou fica alguns segundos na página;
+  // enquanto não está pronto, a rolagem espera e um aviso discreto mostra quanto falta
+  let cartaPronta = false, preparando = null, quanto = 0, aviso = null, tentou = false;
+  const trancada = () => !!(tela && tela.video) && !cartaPronta;
+  function mostrarAviso() {
+    if (!aviso) {
+      aviso = document.createElement("p");
+      aviso.className = "preparando";
+      aviso.setAttribute("role", "status");
+      document.body.appendChild(aviso);
+    }
+    aviso.textContent = `Preparando a carta… ${Math.round(quanto * 100)}%`;
+    aviso.classList.add("visivel");
+  }
+  function destrancar() {
+    if (cartaPronta) return;
+    cartaPronta = true;
+    raiz.classList.add("carta-pronta");
+    if (aviso) aviso.classList.remove("visivel");
+    if (lenis && !emIntro) lenis.start();
+  }
+  function prepararCarta() {
+    if (preparando) return preparando;
+    preparando = tela.carregarCarta((v) => { quanto = v * 0.9; if (tentou && !cartaPronta) mostrarAviso(); })
+      .then(async () => {
+        quanto = 0.95;
+        await preparar3d();       // mapa, pasta e jornal montados antes de liberar: nada pesa no meio da rolagem
+        destrancar();
+      })
+      .catch(() => { param.set("motor", "imagens"); location.replace("?" + param); });
+    return preparando;
+  }
+  function esperarParaCarregar() {
+    const gestos = ["wheel", "touchmove", "keydown", "pointerdown"];
+    let relogio = 0;
+    const ja = () => { clearTimeout(relogio); gestos.forEach((t) => removeEventListener(t, ja)); prepararCarta(); };
+    gestos.forEach((t) => addEventListener(t, ja, { passive: true }));
+    const contar = () => { clearTimeout(relogio); if (!document.hidden) relogio = setTimeout(ja, 4000); };
+    document.addEventListener("visibilitychange", contar);
+    contar();
+    // o aviso só aparece para quem tentou descer antes da hora
+    const tentar = (ev) => { if (!cartaPronta && !emIntro && (ev.type !== "wheel" || ev.deltaY > 0)) { tentou = true; mostrarAviso(); } };
+    addEventListener("wheel", tentar, { passive: true });
+    addEventListener("keydown", tentar);
   }
 
   /* depois da introdução, em tempo ocioso: cria e carrega mapa, folder e jornal */
   /* o mapa, a pasta e o jornal são pesados (compilar sombreadores, subir texturas): cada etapa só começa
      quando a pessoa para de rolar por um instante, para nunca atrapalhar a abertura nem a carta */
-  const quieto = (minimo = 0) => new Promise((ok) => {
+  const quietoDeFato = (minimo = 0) => new Promise((ok) => {
     const t0 = performance.now();
     const olhar = () => {
       const agora = performance.now();
@@ -204,6 +267,7 @@
   });
   async function preparar3d() {
     if (mapa) return;
+    const quieto = pc ? () => Promise.resolve() : quietoDeFato;
     await quieto(3500);
     mapa = Mapa(canvasMapa, palco);
     folder = mapa && Folder(mapa.gl, palco);
@@ -312,7 +376,7 @@
     const alvo = roteiro(ROTEIRO_Q, limitar(q / PARTE.carta));
     // aproxima-se do quadro de destino sem saltos
     const falta = alvo - mostraQ;
-    mostraQ = Math.abs(falta) < 0.03 || Math.abs(falta) > 90 ? alvo : mostraQ + falta * (1 - Math.exp(-dt * 14));
+    mostraQ = tela.video || Math.abs(falta) < 0.03 || Math.abs(falta) > 90 ? alvo : mostraQ + falta * (1 - Math.exp(-dt * 14));
     // da posição da hero para a cena: a mesa clareia e a carta cresce
     let k;
     if (emIntro) {
@@ -355,6 +419,12 @@
     }
     const chave = mostraQ.toFixed(2);
     if (chave === desenhado) return;
+    if (tela.video) {
+      tela.pintar(mostraQ);
+      window.__atual = mostraQ;
+      desenhado = chave;
+      return;
+    }
     quadros.ir(resto > 0.5 ? i + 1 : i);
     const a = quadros.quadro(i);
     if (!a) return;
@@ -366,10 +436,29 @@
     desenhado = completo ? chave : "";
   }
 
+  let qv = 0, vel = 0, visto = -1;
+  const RIGIDEZ = 11, TETO = 1.1;          // mola sem repique; no máximo 1,1 tela de rolagem por segundo na carta
+  function seguir(pedido, dt, tempo) {
+    // voltou de outra parte da página, ou saltou por um atalho: sem caminhada
+    if (tempo - visto > 0.25) { qv = pedido; vel = 0; }
+    visto = tempo;
+    if (qv >= PARTE.entrada && pedido >= PARTE.entrada && Math.abs(pedido - qv) < 0.05) { qv = pedido; vel = 0; return qv; }
+    const teto = Math.min(qv, pedido) > PARTE.entrada ? 6 : TETO;
+    const passos = Math.ceil(dt / 0.008) || 1, h = dt / passos;
+    for (let n = 0; n < passos; n++) {
+      vel += (RIGIDEZ * RIGIDEZ * (pedido - qv) - 2 * RIGIDEZ * vel) * h;
+      vel = limitar(vel, -teto, teto);
+      qv += vel * h;
+    }
+    if (Math.abs(pedido - qv) < 0.0004 && Math.abs(vel) < 0.004) { qv = pedido; vel = 0; }
+    return qv;
+  }
+
   function desenharCena(tempo, dt) {
     // a posição do Lenis tem fração de pixel; a do navegador é inteira e faria a cena andar aos degraus
     const alcance = gatilho.end - gatilho.start;
-    const q = (alcance > 0 ? limitar((lenis.animatedScroll - gatilho.start) / alcance) : estado.p) * TOTAL;
+    const pedido = (alcance > 0 ? limitar((lenis.animatedScroll - gatilho.start) / alcance) : estado.p) * TOTAL;
+    const q = pc ? seguir(pedido, dt, tempo) : pedido;
     const entrada = trecho(q, PARTE.carta, PARTE.entrada);
 
     desfazerCapa(q);
@@ -436,7 +525,7 @@
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
 
-  carregar().then(() => {
+  carregar().then(async () => {
     const q = meta.quadros;
     ROTEIRO_Q = [[0, 0], [0.01, 0], [0.6, marcas.aberta], [1, marcas.fim]];
     tela = tela || Tela(canvas, palco, q, 0.88);
@@ -468,12 +557,28 @@
       fundirCorredor();
     });
     aoSaltar = () => {
+      if (trancada()) { prepararCarta(); destrancar(); }
+      visto = -1;
       ScrollTrigger.update();
       const alcance = gatilho.getTween && gatilho.getTween();
       if (alcance) alcance.progress(1);
       if (window.Passos) window.Passos.sincronizar();
     };
     atalho('a[href="#jornal"]', () => gatilho.start + (gatilho.end - gatilho.start) * ((PARTE.mapa + (gazeta ? gazeta.comeco : 0)) / TOTAL));
+    if (pc && param.has("auto")) {
+      let sozinha = false;
+      addEventListener("wheel", (ev) => {
+        if (emIntro || trancada()) return;
+        const y = lenis.animatedScroll, fimY = gatilho.start + (gatilho.end - gatilho.start) * (PARTE.carta / TOTAL);
+        if (ev.deltaY > 0 && !sozinha && y < fimY - 4) {
+          sozinha = true;
+          lenis.scrollTo(fimY, { duration: 5.5 * (1 - y / fimY) + 0.3, easing: (k) => k, lock: true, onComplete: () => (sozinha = false) });
+        } else if (ev.deltaY < 0 && sozinha) {
+          sozinha = false;
+          lenis.scrollTo(lenis.animatedScroll, { immediate: true, force: true });
+        }
+      }, { capture: true, passive: true });
+    }
     /* primeiro o GSAP solta e mede o palco; só depois os canvas copiam o tamanho certo
        (na ordem contrária a imagem ficava achatada ao voltar para o jornal) */
     let ajuste = 0;
@@ -491,6 +596,29 @@
       const agora = palco.clientWidth + "x" + palco.clientHeight;
       if (agora !== medidas) { medidas = agora; medir(); }
     }).observe(palco);
+    if (pc) {
+      // com o vídeo da carta, o que é pesado espera a primeira tela aparecer (ver prepararCarta)
+      passo(0.9);
+      if (!tela.video) await preparar3d();
+      passo(1);
+      // um primeiro play escondido e um respiro: o navegador aquece antes de a introdução aparecer
+      if (temVideo) {
+        await video.play().then(() => new Promise((ok) => setTimeout(ok, 300))).catch(() => {});
+        video.pause();
+        await new Promise((ok) => { video.addEventListener("seeked", ok, { once: true }); video.currentTime = 0; setTimeout(ok, 500); });
+      }
+      await new Promise((ok) => {
+        let antes = performance.now(), calmos = 0;
+        const fim = antes + 2500;
+        const olhar = (agora) => {
+          calmos = agora - antes < 20 ? calmos + 1 : 0;
+          antes = agora;
+          if (calmos >= 40 || agora > fim) ok(); else requestAnimationFrame(olhar);
+        };
+        requestAnimationFrame(olhar);
+        setTimeout(ok, 3000);
+      });
+    }
     raiz.classList.add("pronta");
     const posicao = (q) => gatilho.start + (gatilho.end - gatilho.start) * (q / TOTAL);
     window.abertura = { estado, lenis, total: TOTAL, parte: PARTE, get folder() { return folder; }, fim: () => gatilho.end, ultimaPagina: () => posicao(PARTE.mapa + Jornal.duracao - Jornal.saida - 0.05) };
@@ -499,7 +627,9 @@
     pos3d = () => {
       pos3d = null;
       const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-      idle(() => { preparar3d(); setTimeout(() => quieto(0).then(() => dispatchEvent(new Event("carga-livre"))), 20000); }, { timeout: 1500 });
+      idle(() => { if (tela.video) esperarParaCarregar(); else preparar3d(); // o que é pesado e vem depois (o chapéu) nunca começa com a pessoa no meio da carta
+      const livre = () => quietoDeFato(0).then(() => (pc && lenis.animatedScroll < innerHeight * PARTE.entrada ? setTimeout(livre, 1500) : dispatchEvent(new Event("carga-livre"))));
+      setTimeout(livre, 20000); }, { timeout: 1500 });
     };
     if (temVideo) comecarIntro();
     else {

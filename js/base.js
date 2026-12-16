@@ -267,5 +267,85 @@ window.Carta = (function () {
     };
   }
 
-  return { formato, reduzir, limitar, trecho, roteiro, blob, Sequencia, Tela, TelaGL, rolando, parada };
+  /* No computador: o envelope é um vídeo decodificado pela placa de vídeo, quadro a quadro, e o zoom é
+     uma imagem só da folha, ampliada em tempo real. Devolve null se o navegador não der conta
+     (aí vale o caminho antigo, de imagens). */
+  async function TelaVideo(canvas, palco, meta, dir, visivel) {
+    if (typeof VideoDecoder === "undefined" || typeof Worker === "undefined" || !canvas.transferControlToOffscreen) return null;
+    const fonte = meta.quadros, aberta = fonte.marcas.aberta;
+    let recorte;
+    try {
+      const [idx, folha] = await Promise.all([dir + "carta.h264.json", dir + "folha.json"].map((a) => fetch(a).then((r) => r.json())));
+      if (!(await VideoDecoder.isConfigSupported({ codec: idx.codec })).supported) return null;
+      if (!new OffscreenCanvas(1, 1).getContext("webgl2")) return null;
+      recorte = folha.recorte;
+    } catch (e) { return null; }
+    const worker = new Worker("js/carta-video-worker.js");
+    const fora = canvas.transferControlToOffscreen();
+    // "pronta": dá para mostrar a primeira tela. "carregada": dá para rolar a carta inteira
+    let ok, falha, chegou, quebrou, aoProgresso = () => {}, pedido = null;
+    const pronta = new Promise((a, b) => { ok = a; falha = b; });
+    const carregada = new Promise((a, b) => { chegou = a; quebrou = b; });
+    carregada.catch(() => {});
+    worker.onmessage = ({ data }) => {
+      if (data.t === "pronta") ok();
+      else if (data.t === "carregada") chegou();
+      else if (data.t === "progresso") aoProgresso(data.v);
+      else if (data.t === "falhou") { console.error("carta:", data.erro); const e = new Error(data.erro); falha(e); quebrou(e); }
+    };
+    function carregarCarta(progresso) {
+      aoProgresso = progresso;
+      if (!pedido) { pedido = carregada; pronta.then(() => worker.postMessage({ t: "baixar" })); }
+      return pedido;
+    }
+    worker.postMessage({ t: "iniciar", canvas: fora, dir: new URL(dir, location.href).href }, [fora]);
+
+    const caixa = { x: 0, y: 0, w: 0, h: 0 };
+    let L = 0, A = 0, dpr = 1, saturacao = 1, ultimoQ = 0;
+    function medir() {
+      L = palco.clientWidth;
+      A = palco.clientHeight;
+      const k = Math.min(Math.max(L / fonte.w, A / fonte.h), A / (fonte.h * visivel));
+      caixa.w = fonte.w * k;
+      caixa.h = fonte.h * k;
+      caixa.x = (L - caixa.w) / 2;
+      caixa.y = (A - caixa.h) / 2;
+      dpr = Math.min(devicePixelRatio || 1, 2, Math.max(1, 1 / k));
+      worker.postMessage({ t: "tamanho", w: Math.round(L * dpr), h: Math.round(A * dpr) });
+    }
+    const ajuste = { s: 1, dy: 0, cx: 0, cy: 0 };
+    const enquadrar = (s, dy, cx, cy) => Object.assign(ajuste, { s, dy, cx, cy });
+
+    /* largura da folha no quadro k (fração da tela), com valores entre um quadro e outro */
+    const larguraDe = (k) => fonte.folhas[k][1][0] - fonte.folhas[k][0][0];
+    function largura(q) {
+      const i = Math.floor(q), j = Math.min(i + 1, fonte.marcas.fim);
+      return larguraDe(i) + (larguraDe(j) - larguraDe(i)) * (q - i);
+    }
+
+    function pintar(q) {
+      ultimoQ = q;
+      const { s, dy, cx, cy } = ajuste;
+      let x = cx + (caixa.x - cx) * s, y = cy + dy + (caixa.y - cy) * s, w = caixa.w * s, h = caixa.h * s;
+      // no zoom, o último quadro e a folha crescem juntos em torno do centro, dentro da mesma moldura
+      const z = q > aberta ? largura(q) / larguraDe(aberta) : 1;
+      const zx = x - w * (z - 1) / 2, zy = y - h * (z - 1) / 2;
+      worker.postMessage({
+        t: "pintar", quadro: Math.round(Math.min(q, aberta)), recorte,
+        alfa: limitar((q - (aberta - 10)) / 10),
+        caixa: [zx * dpr, zy * dpr, w * z * dpr, h * z * dpr],
+        moldura: [x * dpr, y * dpr, w * dpr, h * dpr],
+        lados: [x > 0.5 ? 1 : 0, y > 0.5 ? 1 : 0, x + w < L - 0.5 ? 1 : 0, y + h < A - 0.5 ? 1 : 0],
+        borda: Math.min(L, A) * 0.16 * dpr, cor: saturacao,
+      });
+    }
+
+    const ponto = ([u0, v0]) => [caixa.x + u0 * caixa.w, caixa.y + v0 * caixa.h];
+    return {
+      video: true, pronta, carregarCarta, medir, pintar, enquadrar, ponto, caixa, tamanho: () => [L, A],
+      saturar: (v) => { saturacao = v; },
+    };
+  }
+
+  return { formato, reduzir, limitar, trecho, roteiro, blob, Sequencia, Tela, TelaGL, TelaVideo, rolando, parada };
 })();

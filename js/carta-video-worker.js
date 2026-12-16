@@ -90,7 +90,7 @@ async function iniciar(m) {
   gl.activeTexture(gl.TEXTURE0);
   const t0 = textura(gl.LINEAR);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, parado);
-  texturas.set(0, t0);
+  texturas.set(0, { t: t0, nivel: 1 });
   total = 1;
   parado.close();
   // a folha ainda não chegou: um ponto no lugar (no quadro 0 ela nem aparece)

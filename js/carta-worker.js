@@ -16,18 +16,12 @@ const FRAG = `#version 300 es
   void main() {
     vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
     vec2 uv = (p - caixa.xy) / caixa.zw;
-    vec3 fundo = vec3(11.0 / 255.0);
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { saida = vec4(fundo, 1.0); return; }
-    vec3 c = texture(a, uv).rgb;
-    if (quanto > 0.0) c = mix(c, texture(b, uv).rgb, quanto);
+    // onde o quadro não cobre a tela, a mesa continua (espelhada nas laterais, esticada em cima e embaixo): nada escurece
+    vec2 espelho = vec2(1.0 - abs(mod(uv.x, 2.0) - 1.0), clamp(uv.y, 0.0, 1.0));
+    vec3 c = texture(a, espelho).rgb;
+    if (quanto > 0.0) c = mix(c, texture(b, espelho).rgb, quanto);
     c = mix(vec3(dot(c, vec3(0.213, 0.715, 0.072))), c, cor);
-    // onde a borda do quadro aparece na tela, ela se apaga no escuro
-    float e = 1.0;
-    e *= mix(1.0, clamp((p.x - caixa.x) / borda, 0.0, 1.0), lados.x);
-    e *= mix(1.0, clamp((p.y - caixa.y) / borda, 0.0, 1.0), lados.y);
-    e *= mix(1.0, clamp((caixa.x + caixa.z - p.x) / borda, 0.0, 1.0), lados.z);
-    e *= mix(1.0, clamp((caixa.y + caixa.w - p.y) / borda, 0.0, 1.0), lados.w);
-    saida = vec4(mix(fundo, c, e), 1.0);
+    saida = vec4(c, 1.0);
   }`;
 
 function compilar(tipo, texto) {

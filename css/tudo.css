@@ -99,7 +99,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
   .espera, .intro { transition: none; animation: none; }
 }
 
-html { scrollbar-gutter: stable; }
+html { scrollbar-gutter: stable; overflow-x: clip; }
+@media (pointer: coarse) { html, body { touch-action: pan-y pinch-zoom; overscroll-behavior-x: none; } }
+input, textarea, select { font-size: max(16px, 1em); }
 
 /* a passagem de tinta das flâmulas */
 .portal { position: fixed; inset: 0; z-index: 80; width: 100%; height: 100%; display: none; }
@@ -355,7 +357,7 @@ body { font-family: var(--ui); color: var(--texto); background: var(--fundo); li
   width: 100%;
   height: 3.25rem;
   padding: 0 1.3rem;
-  font: 400 1rem var(--ui);
+  font: 400 max(16px, 1rem) var(--ui);   /* abaixo de 16 px o iPhone dá zoom ao focar e a página fica deslocada */
   color: var(--texto);
   caret-color: var(--ouro);
   background: rgba(255, 255, 255, .07);

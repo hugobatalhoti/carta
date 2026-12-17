@@ -2432,7 +2432,8 @@ window.Portal = (function () {
     const q = meta.quadros;
     ROTEIRO_Q = [[0, 0], [0.01, 0], [0.6, marcas.aberta], [1, marcas.fim]];
     tela = tela || Tela(canvas, palco, q, 0.88);
-    lenis = new Lenis({ autoRaf: false, lerp: 0.085, syncTouch: true, wheelMultiplier: 0.85 });
+    // celular: o gesto rende menos e o movimento é mais amortecido ("mais pesado"); o computador não muda
+    lenis = new Lenis({ autoRaf: false, lerp: 0.085, syncTouch: true, wheelMultiplier: 0.85, ...(pc ? {} : { touchMultiplier: 0.55, syncTouchLerp: 0.05, touchInertiaExponent: 2.4 }) });
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.lagSmoothing(0);
     medir();
@@ -5441,13 +5442,11 @@ window.PERGUNTAS = {
 
 ;
 /* Digitar "lumos" apaga a luz e acende a ponta de uma varinha que segue o cursor.
-   "nox" encerra. No celular, os botões do rodapé fazem o mesmo. */
+   "nox" encerra. (Não há botões: no celular o único Lumos é o do corredor.) */
 (function () {
   const raiz = document.documentElement;
   const breu = document.querySelector(".lumos");
-  const botoes = document.querySelector(".feiticos");
-  if (!breu || !botoes) return;
-  const aviso = botoes.querySelector("[role=status]");
+  if (!breu) return;
   let aceso = false, x = innerWidth / 2, y = innerHeight / 2, pedido = 0, digitado = "";
 
   function pintar() {
@@ -5465,18 +5464,7 @@ window.PERGUNTAS = {
     aceso = sim;
     if (sim) pintar();
     raiz.classList.toggle("com-lumos", sim);
-    botoes.querySelectorAll("[data-feitico]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.feitico === "lumos") === sim)));
-    aviso.textContent = sim ? "Lumos. A página escureceu e a varinha acompanha o cursor." : "Nox.";
   }
-
-  // os botões só aparecem depois da capa, para não disputar com o convite a rolar
-  const rolou = () => raiz.classList.toggle("rolou", scrollY > innerHeight * 0.5);
-  addEventListener("scroll", rolou, { passive: true });
-  rolou();
-
-  // no celular, [Lumos] e [Nox] só existem na seção do corredor
-  const corredor = document.querySelector("#quadros");
-  if (corredor && "IntersectionObserver" in window) new IntersectionObserver(([e]) => raiz.classList.toggle("no-corredor", e.isIntersecting && e.intersectionRatio > 0.35), { threshold: [0, 0.35, 0.6, 1] }).observe(corredor);
 
   addEventListener("pointermove", mover, { passive: true });
   addEventListener("pointerdown", mover, { passive: true });
@@ -5488,12 +5476,5 @@ window.PERGUNTAS = {
     digitado = (digitado + e.key.toLowerCase()).slice(-5);
     if (digitado.endsWith("lumos")) acender(true);
     else if (digitado.endsWith("nox")) acender(false);
-  });
-  botoes.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-feitico]");
-    if (!b) return;
-    // no toque (ou pelo teclado) a luz começa no meio da tela, e não em cima do botão
-    if ((!e.clientX && !e.clientY) || matchMedia("(pointer: coarse)").matches) { x = innerWidth / 2; y = innerHeight / 2; } else mover(e);
-    acender(b.dataset.feitico === "lumos");
   });
 })();

@@ -2173,11 +2173,12 @@ window.Portal = (function () {
       // o mapa e a pasta liberam a rolagem; o jornal (que só aparece bem depois) termina de chegar por trás
       await folder.carregar();
       await quieto();
-      pronta3d = true; window.__pronta3d = Math.round(performance.now()); chaveCena = ""; medir();
+      pronta3d = true; window.__pronta3d = Math.round(performance.now());
+      if (tela.liberarAlta) tela.liberarAlta();       // com o mapa pronto, a versão de alta qualidade da carta pode chegar
+      chaveCena = ""; medir();
       await gazeta.carregar();
       await quieto();
       jornalPronto = true; window.__jornalPronto = Math.round(performance.now()); chaveCena = ""; medir(); aquecer();
-      if (tela.liberarAlta) tela.liberarAlta();       // agora a versão de alta qualidade da carta pode chegar
     } catch (e) { console.error(e); falhou3d = true; }
   }
 
@@ -2303,7 +2304,9 @@ window.Portal = (function () {
       if (peso > 0) {
         const alto = tela.ponto(f[0])[1], baixo = tela.ponto(f[3])[1], visivel = Math.min(palco.clientHeight, innerHeight);
         const de = topo.offsetHeight + 6, ate = visivel - 14;
-        const s = Math.min(1, (ate - de) / (baixo - alto));
+        // no celular o quadro nunca encolhe além de cobrir a largura: senão a mesa aparece espelhada nas laterais
+        const piso = formato === "m" ? Math.min(1, palco.clientWidth / tela.caixa.w) : 0;
+        const s = Math.max(piso, Math.min(1, (ate - de) / (baixo - alto)));
         const cy = palco.clientHeight / 2;
         enc = 1 + (s - 1) * peso;
         desce = ((de + ate) / 2 - (cy + ((alto + baixo) / 2 - cy) * s)) * peso;
@@ -2420,6 +2423,8 @@ window.Portal = (function () {
 
   gsap.registerPlugin(ScrollTrigger);
   ScrollTrigger.config({ ignoreMobileResize: true });
+  // celular: o teclado e a barra do navegador mudam só a altura; o refresh por resize fica por nossa conta (só quando a largura muda)
+  if (!pc) ScrollTrigger.config({ autoRefreshEvents: "visibilitychange,DOMContentLoaded,load" });
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
 
@@ -2501,7 +2506,12 @@ window.Portal = (function () {
     /* primeiro o GSAP solta e mede o palco; só depois os canvas copiam o tamanho certo
        (na ordem contrária a imagem ficava achatada ao voltar para o jornal) */
     let ajuste = 0;
+    // no celular, o teclado e a barra do navegador só mudam a altura da janela: o layout usa lvh e não deve ser
+    // refeito (refazer encolhia a carta e a página inteira, e quem estava no chapéu era jogado para outro lugar)
+    let largura = innerWidth;
     const reajustar = () => {
+      if (!pc && innerWidth === largura) return;
+      largura = innerWidth;
       cancelAnimationFrame(ajuste);
       ajuste = requestAnimationFrame(() => {
         ScrollTrigger.refresh();
@@ -3836,6 +3846,7 @@ window.PERGUNTAS = {
       ev.preventDefault();
       nome = campo.value.trim();
       if (!nome) { campo.focus(); return; }
+      campo.blur();   // fecha o teclado do celular antes de mostrar as perguntas
       chapeu("reagir", "feliz", 1400);
       dizer("nome");
       if (parado) return perguntar(true);
@@ -4465,6 +4476,8 @@ window.PERGUNTAS = {
   const contagem = document.querySelector("#contagem");
   const topo = document.querySelector(".topo");
 
+  let reencaixe = 0;
+  const campoAtivo = () => !!(document.activeElement && document.activeElement.matches && document.activeElement.matches("input, textarea"));
   let ab = null, preso = false, indice = 0, ocupado = false, yAntes = 0, vez = 0;
   /* a tela do resultado só entra na fila depois que a casa sai */
   const secoes = () => [quadros, selecao, resultado, contagem].filter((s) => s && !s.hidden);
@@ -4652,12 +4665,23 @@ window.PERGUNTAS = {
           gasto = true;
           ultimo = performance.now();
         }
+      } else if (campoAtivo()) {
+        // o navegador rolou sozinho para mostrar o campo sob o teclado: deixa, e reencaixa quando o campo sair
       } else if (Math.abs(y - alvos()[indice]) > 6) sincronizar();
     }, { passive: true });
+    addEventListener("focusout", (e) => {
+      if (!preso || !e.target.closest || !e.target.closest("input, textarea")) return;
+      // o teclado leva um instante para fechar: reencaixa na seção atual depois dele
+      clearTimeout(reencaixe);
+      ocupado = true;
+      reencaixe = setTimeout(() => { levar(alvos()[indice]); ocupado = false; }, 380);
+    });
     // a barra do navegador muda a altura da tela: fica na mesma seção, só reencaixa
-    let reencaixe = 0;
+    let largura = innerWidth;
     addEventListener("resize", () => {
       if (!preso) return;
+      if (matchMedia("(pointer: coarse)").matches && innerWidth === largura) return;   // teclado: o layout não muda
+      largura = innerWidth;
       ocupado = true;
       clearTimeout(reencaixe);
       reencaixe = setTimeout(() => { levar(alvos()[indice]); ocupado = false; }, 260);
@@ -5449,6 +5473,10 @@ window.PERGUNTAS = {
   const rolou = () => raiz.classList.toggle("rolou", scrollY > innerHeight * 0.5);
   addEventListener("scroll", rolou, { passive: true });
   rolou();
+
+  // no celular, [Lumos] e [Nox] só existem na seção do corredor
+  const corredor = document.querySelector("#quadros");
+  if (corredor && "IntersectionObserver" in window) new IntersectionObserver(([e]) => raiz.classList.toggle("no-corredor", e.isIntersecting && e.intersectionRatio > 0.35), { threshold: [0, 0.35, 0.6, 1] }).observe(corredor);
 
   addEventListener("pointermove", mover, { passive: true });
   addEventListener("pointerdown", mover, { passive: true });

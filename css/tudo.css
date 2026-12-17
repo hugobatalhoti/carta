@@ -160,6 +160,12 @@ html { font-size: clamp(15px, calc(12px + .33vw), 23px); background: var(--fundo
     rgba(11, 11, 11, .72) 0, rgba(11, 11, 11, .46) 4%, rgba(11, 11, 11, .24) 9%, rgba(11, 11, 11, .09) 14%, rgba(11, 11, 11, 0) 19%,
     rgba(11, 11, 11, 0) 81%, rgba(11, 11, 11, .09) 86%, rgba(11, 11, 11, .24) 91%, rgba(11, 11, 11, .46) 96%, rgba(11, 11, 11, .72) 100%);
 }
+/* tela estreita: a carta ocupa quase toda a largura, então a faixa escura é mais fina e não cobre o papel */
+@media (max-aspect-ratio: 4/5) {
+  .lados-fixos { background: linear-gradient(90deg,
+    rgba(11, 11, 11, .5) 0, rgba(11, 11, 11, .2) 2.5%, rgba(11, 11, 11, .05) 5%, rgba(11, 11, 11, 0) 7%,
+    rgba(11, 11, 11, 0) 93%, rgba(11, 11, 11, .05) 95%, rgba(11, 11, 11, .2) 97.5%, rgba(11, 11, 11, .5) 100%); }
+}
 .em-intro .lados-fixos { visibility: hidden; }
 /* menos amarelo enquanto a interface está na frente */
 .palco .tela { filter: saturate(calc(1 - .24 * var(--hero, 0))); }
@@ -562,7 +568,11 @@ body { font-family: var(--ui); color: var(--texto); background: var(--fundo); li
 .feiticos button[aria-pressed="true"] { opacity: .5; }
 .feiticos button:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
 /* no computador a pessoa descobre digitando; no toque, os botões aparecem */
-@media (hover: none), (pointer: coarse) { .pronta.rolou .feiticos { display: flex; } }
+/* no toque, [Lumos] e [Nox] só aparecem na seção do Lumos (o corredor), e em nenhuma outra */
+@media (hover: none), (pointer: coarse) {
+  html .feiticos { display: none !important; }
+  html.no-corredor.pronta .feiticos { display: flex !important; }
+}
 .com-lumos .feiticos { display: flex; }
 @media (prefers-reduced-motion: reduce) { .lumos { transition: none; } }
 

@@ -4172,77 +4172,158 @@ window.PERGUNTAS = {
 
 ;
 /* Os portões e a contagem até a estreia: 25/12/2026, às 5h de Brasília.
-   Para ver os dois estados no computador (só em localhost):
-   ?portoes=abertos ou ?portoes=fechados */
+   Simulações, só em localhost:
+   ?simular=virada   leva até os portões, conta 10 s e abre
+   ?simular=depois   como quem entra depois da estreia: já abertos
+   ?portoes=abertos  o mesmo
+   &placa=descer     a placa cai inteira, em vez de se partir com as folhas */
 (function () {
   const secao = document.querySelector("#contagem");
   if (!secao) return;
-  const ESTREIA = Date.parse("2026-12-25T05:00:00-03:00");
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
-  const previa = local ? new URLSearchParams(location.search).get("portoes") : null;
+  const busca = new URLSearchParams(local ? location.search : "");
+  const previa = busca.get("portoes"), simular = busca.get("simular");
+  const descer = busca.get("placa") === "descer";
+  let estreia = Date.parse("2026-12-25T05:00:00-03:00");
+  if (simular === "virada") estreia = Infinity;     // os 10 s só começam com os portões na tela
+  if (simular === "depois" || previa === "abertos") estreia = 0;
+  if (previa === "fechados") estreia = Date.now() + 1.6e8;
+  const jaPassou = Date.now() >= estreia;         // entrou depois: a placa vem sem o cronômetro
   const dir = `assets/portoes/${window.Carta ? Carta.formato : "d"}/`;
   const cena = secao.querySelector(".cena-portoes");
+  const titulo = secao.querySelector("h2"), relogioEl = secao.querySelector(".relogio");
   const campos = {};
   secao.querySelectorAll("[data-tempo]").forEach((e) => (campos[e.dataset.tempo] = e));
-  let relogio = 0, aberto = false;
+  const parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let relogio = 0, chegou = false, naTela = false, abrindo = false, montagem = null;
 
   /* a cena só é baixada quando a pessoa está chegando perto */
-  async function montar() {
-    cena.querySelectorAll("[data-camada]").forEach((img) => (img.src = dir + img.dataset.camada + ".webp"));
-    const m = await fetch(dir + "meta.json").then((r) => r.json()).catch(() => null);
-    if (!m) return;
-    const [[x0, y0], [x1, y1]] = m.placa;
-    const pct = (v) => (v * 100).toFixed(3) + "%";
-    cena.style.setProperty("--proporcao", m.w / m.h);
-    cena.style.setProperty("--px", pct(x0));
-    cena.style.setProperty("--py", pct(y0));
-    cena.style.setProperty("--pw", pct(x1 - x0));
-    cena.style.setProperty("--ph", pct(y1 - y0));
-    cena.style.setProperty("--eixo-e", pct(m.dobradica.esquerda));
-    cena.style.setProperty("--eixo-d", pct(m.dobradica.direita));
-    secao.classList.add("montada");
+  function montar() {
+    return (montagem = montagem || (async () => {
+      const imagens = [...cena.querySelectorAll("img[data-camada]")];
+      imagens.forEach((img) => (img.src = dir + img.dataset.camada + ".webp"));
+      const m = await fetch(dir + "meta.json").then((r) => r.json()).catch(() => null);
+      if (!m) return;
+      const [[x0, y0], [x1, y1]] = m.placa;
+      const pct = (v) => (v * 100).toFixed(3) + "%";
+      cena.style.setProperty("--proporcao", m.w / m.h);
+      cena.style.setProperty("--px", pct(x0));
+      cena.style.setProperty("--py", pct(y0));
+      cena.style.setProperty("--pw", pct(x1 - x0));
+      cena.style.setProperty("--ph", pct(y1 - y0));
+      cena.style.setProperty("--eixo-e", pct(m.dobradica.esquerda));
+      cena.style.setProperty("--eixo-d", pct(m.dobradica.direita));
+      secao.classList.add("montada");
+      await Promise.all(imagens.map((i) => i.decode().catch(() => {})));
+      if (jaPassou) jaAberto();
+    })());
   }
 
-  function abertura() {
-    aberto = true;
+  const abre = (v) => secao.style.setProperty("--abre", v.toFixed(4));
+
+  /* o que fica depois: título e botões no meio da passagem, com a HBO Max como principal */
+  function depois() {
+    const acoes = secao.querySelector(".acoes");
+    secao.querySelector(".anuncio").append(acoes);
+    secao.classList.add("depois");
+    const [casa, hbo] = acoes.querySelectorAll(".acao");
+    casa.classList.remove("principal");
+    hbo.classList.add("principal");
+    casa.lastChild.textContent = "Minha casa";
+    acoes.prepend(hbo);
+  }
+
+  /* a placa em duas metades, cada uma presa na sua folha */
+  function partir() {
+    const quadro = cena.querySelector(".quadro-placa");
+    ["direita", "esquerda"].forEach((lado) => {
+      const c = quadro.cloneNode(true);
+      c.classList.add("metade", lado);
+      c.setAttribute("aria-hidden", "true");
+      c.querySelector("[id]").removeAttribute("id");
+      quadro.after(c);
+    });
+    quadro.classList.add("saiu");
+  }
+
+  /* quem entra depois da estreia já encontra tudo aberto, com a placa presa nas folhas */
+  function jaAberto() {
+    partir();
+    abre(1);
+    depois();
+  }
+
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const macio = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  function girar(duracao) {
+    return new Promise((ok) => {
+      const t0 = performance.now();
+      requestAnimationFrame(function passo(agora) {
+        const k = Math.max(0, Math.min(1, (agora - t0) / duracao));
+        abre(macio(k));
+        if (k < 1) requestAnimationFrame(passo); else ok();
+      });
+    });
+  }
+
+  async function abertura() {
+    if (abrindo) return;
+    abrindo = true;
+    await montar();
+    if (parado) return jaAberto();
+    await espera(700);
+    secao.classList.add("tremendo");            // o ferro reclama antes de ceder
+    await espera(900);
+    secao.classList.remove("tremendo");
+    secao.classList.add("aberto");              // a luz nasce na fresta
+    if (descer) { secao.classList.add("caindo"); await espera(750); }
+    else partir();
+    await girar(4200);
+    depois();
+  }
+
+  function zerou() {
+    chegou = true;
     clearInterval(relogio);
-    secao.classList.add("aberto");
-    secao.querySelector("h2").textContent = "Os portões se abriram";
-    secao.querySelector(".relogio").hidden = true;
-    pedir();
+    titulo.textContent = "Chegou a hora";
+    if (jaPassou) relogioEl.hidden = true;
+    if (naTela && !jaPassou) abertura();
   }
 
   function contar() {
-    const falta = Math.max(0, Math.floor((ESTREIA - Date.now()) / 1000));
+    const falta = estreia === Infinity ? 10 : Math.max(0, Math.ceil((estreia - Date.now()) / 1000));
     const valores = { dias: Math.floor(falta / 86400), horas: Math.floor(falta / 3600) % 24, minutos: Math.floor(falta / 60) % 60, segundos: falta % 60 };
     Object.entries(valores).forEach(([k, v]) => (campos[k].textContent = String(v).padStart(2, "0")));
-    if (!falta && !previa) abertura();
+    if (!falta) zerou();
   }
-
-  /* depois da estreia o scroll abre as folhas */
-  const parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const suave = (v) => v * v * (3 - 2 * v);
-  let pedido = 0;
-  function abrir() {
-    pedido = 0;
-    const r = secao.getBoundingClientRect();
-    const k = parado ? 1 : Math.max(0, Math.min(1, (innerHeight * 0.6 - r.top) / (innerHeight * 0.6)));
-    secao.style.setProperty("--abre", aberto ? suave(k).toFixed(4) : "0");
-  }
-  function pedir() { pedido = pedido || requestAnimationFrame(abrir); }
 
   new IntersectionObserver(([e], o) => {
     if (e.isIntersecting) { o.disconnect(); montar(); }
   }, { rootMargin: "200% 0px" }).observe(secao);
   // a névoa só se move enquanto a cena está na tela
   new IntersectionObserver(([e]) => secao.classList.toggle("na-tela", e.isIntersecting)).observe(secao);
+  // a abertura só acontece com os portões de fato na frente da pessoa
+  new IntersectionObserver(([e]) => {
+    naTela = e.intersectionRatio >= 0.85;
+    if (!naTela) return;
+    if (estreia === Infinity) estreia = Date.now() + 10000;
+    if (chegou && !jaPassou) abertura();
+  }, { threshold: [0, 0.85] }).observe(secao);
 
+  relogio = setInterval(contar, 250);
   contar();
-  relogio = setInterval(contar, 1000);
-  if (previa === "abertos") abertura();
-  addEventListener("scroll", pedir, { passive: true });
-  addEventListener("resize", pedir);
-  abrir();
+
+  /* nas simulações, o site leva sozinho até os portões assim que a carta e o mapa carregam */
+  if (simular || previa) {
+    const ir = setInterval(() => {
+      if (!window.__jornalPronto) return;
+      clearInterval(ir);
+      const a = window.abertura;
+      a.lenis.resize();
+      a.lenis.scrollTo(secao.getBoundingClientRect().top + scrollY, { immediate: true, force: true });
+      if (window.Passos) window.Passos.sincronizar();
+    }, 500);
+  }
 })();
 
 ;

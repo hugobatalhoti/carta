@@ -3993,11 +3993,9 @@ window.PERGUNTAS = {
     aviso = criar("p", { class: "nota", role: "status" });
     tela.querySelector(".lembrancas").replaceChildren(
       botao("Compartilhar nos stories", () => compartilhar(c), "acao principal", "compartilhar"),
-      botao("Salvar imagem", () => salvarImagem(c)),
-      botao("Baixar PDF", () => baixarPDF(c)),
       botao("Copiar link", copiar),
-      aviso,
-      botao("Fazer de novo", () => comecar(true), "acao leve"));
+      botao("Fazer de novo", () => comecar(true)),
+      aviso);
   }
 
   /* velas flutuando em volta do estandarte: x%, y%, altura em px, brilho, desfoque */
@@ -4074,11 +4072,6 @@ window.PERGUNTAS = {
   }
   const arquivo = (c, ext) => `sua-casa-${CASAS[c].nome.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")}.${ext}`;
 
-  async function salvarImagem(c) {
-    baixar(await emBlob(await cartao(c), "image/png"), arquivo(c, "png"));
-    aviso.textContent = "Imagem salva.";
-  }
-
   async function compartilhar(c) {
     // o endereço vai para a área de transferência enquanto o toque ainda vale
     const copiado = navigator.clipboard ? navigator.clipboard.writeText("https://" + SITE).then(() => true, () => false) : Promise.resolve(false);
@@ -4101,70 +4094,6 @@ window.PERGUNTAS = {
     } catch (e) {
       aviso.textContent = "Copie este endereço: https://" + SITE;
     }
-  }
-
-  /* PDF de uma página: a folha é desenhada e embrulhada num PDF mínimo */
-  async function baixarPDF(c) {
-    await prontas();
-    const casa = CASAS[c];
-    const W = 1240, H = 1754, M = 120;
-    const tela = criar("canvas", { width: String(W), height: String(H) });
-    const g = tela.getContext("2d");
-    g.fillStyle = "#fff";
-    g.fillRect(0, 0, W, H);
-    g.fillStyle = casa.cor;
-    g.fillRect(0, 0, W, 18);
-    g.drawImage(await Bandeira.arte(c), (W - 220) / 2, 48, 220, 471);
-    g.textAlign = "center";
-    g.fillStyle = "#555";
-    g.font = letra(400, 30);
-    g.fillText(`${nome}, sua casa é`, W / 2, 562, W - M * 2);
-    g.fillStyle = "#111";
-    g.font = letra(600, 76);
-    g.fillText(casa.nome, W / 2, 644);
-    g.textAlign = "left";
-    g.font = letra(400, 27);
-    g.fillStyle = "#333";
-    let y = 712;
-    linhas(g, casa.texto, W - M * 2).forEach((l) => { g.fillText(l, M, y); y += 38; });
-    g.fillStyle = "#ddd";
-    g.fillRect(M, y, W - M * 2, 2);
-    y += 50;
-    respostas.forEach((r, i) => {
-      g.fillStyle = "#111";
-      g.font = letra(600, 23);
-      linhas(g, `${i + 1}. ${r.pergunta}`, W - M * 2).forEach((l) => { g.fillText(l, M, y); y += 31; });
-      g.fillStyle = "#555";
-      g.font = letra(400, 23);
-      linhas(g, r.resposta, W - M * 2).forEach((l) => { g.fillText(l, M, y); y += 31; });
-      y += 14;
-    });
-    g.font = letra(400, 26);
-    g.fillStyle = "#555";
-    g.fillText(SITE, M, H - 90);
-
-    const jpg = new Uint8Array(await (await emBlob(tela, "image/jpeg", 0.92)).arrayBuffer());
-    const texto = new TextEncoder();
-    const partes = [], posicoes = [];
-    let tam = 0;
-    const por = (x) => { const b = typeof x === "string" ? texto.encode(x) : x; partes.push(b); tam += b.length; };
-    const objeto = (n, corpo, dados) => {
-      posicoes[n] = tam;
-      por(`${n} 0 obj\n${corpo}\n`);
-      if (dados) { por("stream\n"); por(dados); por("\nendstream\n"); }
-      por("endobj\n");
-    };
-    const desenho = "q 595 0 0 842 0 0 cm /I Do Q";
-    por("%PDF-1.4\n");
-    objeto(1, "<< /Type /Catalog /Pages 2 0 R >>");
-    objeto(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-    objeto(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>");
-    objeto(4, `<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
-    objeto(5, `<< /Length ${desenho.length} >>`, desenho);
-    const xref = tam;
-    por(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => String(posicoes[n]).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-    baixar(new Blob(partes, { type: "application/pdf" }), arquivo(c, "pdf"));
-    aviso.textContent = "PDF salvo.";
   }
 
   comecar();
@@ -4222,15 +4151,19 @@ window.PERGUNTAS = {
   const abre = (v) => secao.style.setProperty("--abre", v.toFixed(4));
 
   /* o que fica depois: título e botões no meio da passagem, com a HBO Max como principal */
-  function depois() {
+  function arranjar() {
     const acoes = secao.querySelector(".acoes");
-    secao.querySelector(".anuncio").append(acoes);
-    secao.classList.add("depois");
-    const [casa, hbo] = acoes.querySelectorAll(".acao");
+    const casa = acoes.querySelector('a[href="#selecao"]'), hbo = acoes.querySelector('a[target="_blank"]');
     casa.classList.remove("principal");
     hbo.classList.add("principal");
     casa.lastChild.textContent = "Minha casa";
     acoes.prepend(hbo);
+    return acoes;
+  }
+  if (window.Carta && Carta.formato === "m") arranjar();   // no celular vale desde a contagem
+  function depois() {
+    secao.querySelector(".anuncio").append(arranjar());
+    secao.classList.add("depois");
   }
 
   /* a placa em duas metades, cada uma presa na sua folha */
@@ -4435,7 +4368,7 @@ window.PERGUNTAS = {
       return;
     }
     const w = f.img.width / f.colunas, h = f.img.height / f.linhas, n = f.colunas * f.linhas;
-    const corte = Math.max(0, A - secao.clientHeight);
+    const corte = Math.max(0, secao.getBoundingClientRect().top - cena.getBoundingClientRect().top);
     for (const a of voo.bando) {
       const k = (t - voo.ini - a.atraso) / voo.dur;
       if (k < 0 || k > 1) continue;
@@ -4478,7 +4411,7 @@ window.PERGUNTAS = {
     ca.globalAlpha = 1;
     if (imagens.lua) {
       // a cena é cortada em cima em telas largas: a lua desce o quanto for preciso
-      const corte = Math.max(0, A - secao.clientHeight);
+      const corte = Math.max(0, secao.getBoundingClientRect().top - cena.getBoundingClientRect().top);
       const d = LUA.d * L, x = LUA.x * L, y = Math.max(LUA.y * A, corte + d * 1.5);
       const pulso = parado ? 1 : 1 + Math.sin(t * 0.7) * 0.015;
       ca.globalCompositeOperation = "lighter";
@@ -4581,6 +4514,7 @@ window.PERGUNTAS = {
   const macio = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   function deslizar(y, duracao, depois) {
     ocupado = true;
+    esconder(null);
     const minha = ++vez;
     const fim = () => {
       if (minha !== vez) return;
@@ -4599,9 +4533,19 @@ window.PERGUNTAS = {
     quadros.classList.toggle("chegou", i === 0);
   }
 
-  function travar() { ab.lenis.stop(); }
+  /* o Safari do iPhone desenha a página atrás da barra flutuante: parado numa tela,
+     o que vem depois dela não pode aparecer ali embaixo */
+  const noToque = matchMedia("(pointer: coarse)").matches;
+  function esconder(i) {
+    if (!noToque) return;
+    const lista = [quadros, selecao, resultado, contagem, document.querySelector(".rodape")];
+    const atual = i === null ? -1 : lista.indexOf(secoes()[i]);
+    lista.forEach((s, k) => s && s.classList.toggle("adiante", atual >= 0 && k > atual));
+  }
+  function travar() { ab.lenis.stop(); esconder(indice); }
   function soltar() {
     preso = false;
+    esconder(null);
     ab.lenis.start();
     quadros.classList.remove("chegou");
   }
@@ -4757,6 +4701,8 @@ window.PERGUNTAS = {
       clearTimeout(reencaixe);
       ocupado = true;
       reencaixe = setTimeout(() => { levar(alvos()[indice]); ocupado = false; }, 380);
+      // no iPhone o teclado pode demorar mais: confere de novo
+      setTimeout(() => { if (preso && !ocupado && !campoAtivo()) levar(alvos()[indice]); }, 950);
     });
     // a barra do navegador muda a altura da tela: fica na mesma seção, só reencaixa
     let largura = innerWidth;
@@ -5054,7 +5000,9 @@ window.PERGUNTAS = {
     secao.dataset.vistas = feito.map((f) => Math.round(f * 100)).join(" ");
     // acende quando o texto foi lido e a luz já passou pelos quatro
     const todos = window.Corredor && window.Corredor.retratos.every((r) => r.acordado);
-    if (grupos.length && todos && feito.every((f, i) => f >= grupos[i].minimo * (i ? 0.7 : 1))) aceso(false);
+    // no toque basta ter iluminado os quatro
+    const lido = matchMedia("(pointer: coarse)").matches || feito.every((f, i) => f >= grupos[i].minimo * (i ? 0.7 : 1));
+    if (grupos.length && todos && lido) aceso(false);
   }
 
   function pintar(agora) {

@@ -685,7 +685,9 @@ html.descendo .feiticos { display: none !important; }
 .bandeira .pano-parado { position: absolute; left: 0; top: var(--eixo); width: 100%; height: auto; }
 /* o mastro: 1,5 largura de bandeira, com o eixo a 30% da altura da imagem */
 .bandeira .mastro { position: absolute; z-index: 1; left: -25%; width: 150%; max-width: none; height: auto; top: calc(var(--eixo) - var(--larg) * .108); pointer-events: none; }
-.lembrancas { display: flex; flex-direction: column; align-items: stretch; gap: .65rem; justify-self: start; width: min(100%, 17rem); }
+.lembrancas { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; justify-self: start; width: min(100%, 19rem); }
+.lembrancas > :first-child, .lembrancas .nota { grid-column: 1 / -1; }
+.lembrancas .acao { width: 100%; max-width: none; padding-inline: .6rem; white-space: nowrap; }
 .lembrancas .nota { margin: .2rem 0 0; text-align: center; min-height: 1.3em; }
 
 /* velas no ar */
@@ -707,7 +709,6 @@ html.descendo .feiticos { display: none !important; }
   .de-quem { font-size: .95rem; }
   .texto-casa { font-size: .88rem; }
   .lembrancas { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 24rem; justify-self: center; gap: .4rem; }
-  .lembrancas > :first-child, .lembrancas .nota, .lembrancas > :last-child { grid-column: 1 / -1; }
   .lembrancas .acao { min-height: 2.75rem; padding-inline: .6rem; font-size: .88rem; }
   .vela { opacity: .6; }
 }
@@ -768,6 +769,23 @@ html.descendo .feiticos { display: none !important; }
 .preparando.visivel { opacity: 1; }
 
 @media (max-width: 700px) { .preparando { right: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); } }
+
+/* ---------- ajustes do celular ---------- */
+.adiante { opacity: 0 !important; transition: none !important; }
+@media (max-width: 59.99rem) {
+  /* o conjunto chapéu + pergunta fica no meio da tela, com lugar para o balão */
+  .selecao .chapeu-quadro { min-height: 0; }
+  .selecao .palco-chapeu { margin-top: 3.4rem; }
+  .selecao .chapeu-quadro > .acao.leve { align-self: flex-start; width: auto; }
+}
+@media (max-aspect-ratio: 4/5) {
+  /* os portões sobem e os botões ficam acima da barra do navegador */
+  .cena-portoes { translate: -50% -9svh; }
+  .cena-portoes::after { content: ""; position: absolute; inset: auto 0 0; height: 16%; background: linear-gradient(transparent, #05080f 92%); pointer-events: none; }
+  .contagem > .acoes { bottom: calc(100lvh - 100svh + .9rem + env(safe-area-inset-bottom)); flex-flow: row nowrap; gap: 10px; }
+  .contagem > .acoes .acao { width: min(10rem, 44vw); min-height: 2.6rem; padding-inline: .6rem; font-size: .88rem; justify-content: center; white-space: nowrap; }
+  .anuncio { top: 50svh; }
+}
 
 /* Cabeçalho em duas versões, escolhidas por ?topo=a (flâmulas) ou ?topo=b (relíquias).
    Todo fundo fica em ::before/::after para poder se apagar enquanto o texto vira tinta. */

@@ -787,6 +787,34 @@ html.descendo .feiticos { display: none !important; }
   .anuncio { top: 50svh; }
 }
 
+/* resultado no celular: bandeira maior, texto e botões mais embaixo */
+@media (max-width: 59.99rem) {
+  .salao { justify-content: safe flex-end; gap: .9rem; padding-bottom: .6rem; }
+  .bandeira { --alto: clamp(12rem, calc(100svh - 20rem), 54svh); --eixo: 3svh; }
+  .veredito { width: 100%; max-width: 21rem; }
+  .texto-casa { font-size: .92rem; line-height: 1.45; }
+}
+/* a placa do portão no celular: tudo dentro da moldura */
+@media (max-aspect-ratio: 4/5) {
+  .placa { gap: 1cqw; }
+  .placa h2 { font-size: 6.4cqw; }
+  .relogio { gap: 2.2cqw; }
+  .relogio p { min-width: 9.4cqw; }
+  .relogio p + p::before { left: -1.5cqw; top: 2.4cqw; width: .9cqw; height: .9cqw; }
+  .relogio strong { font-size: 6.2cqw; }
+  .relogio span { font-size: 2.25cqw; }
+  .placa .quando { font-size: 2.5cqw; }
+}
+/* rodapé no celular: aviso em uma linha e os dois links como botões lado a lado */
+@media (max-width: 700px) {
+  .rodape { gap: 1.4rem; padding-inline: 1rem; }
+  .rodape .aviso-legal { white-space: nowrap; font-size: clamp(.6rem, 2.95vw, .85rem); }
+  .rodape .autoria { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; width: 100%; max-width: 24rem; }
+  .rodape .autoria span { grid-column: 1 / -1; }
+  .rodape .autoria a { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.9rem; padding-inline: .4rem; border: 1px solid rgba(255, 255, 255, .22); border-radius: 99px; font-size: clamp(.7rem, 3.2vw, .85rem); font-weight: 600; white-space: nowrap; }
+  .rodape .autoria .seta { display: none; }
+}
+
 /* Cabeçalho em duas versões, escolhidas por ?topo=a (flâmulas) ou ?topo=b (relíquias).
    Todo fundo fica em ::before/::after para poder se apagar enquanto o texto vira tinta. */
 .topo {

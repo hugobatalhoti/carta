@@ -4645,7 +4645,7 @@ window.PERGUNTAS = {
 
   let toque = null;
   addEventListener("touchstart", (e) => {
-    toque = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, uy: e.touches[0].clientY, t: performance.now(), preso, rolou: false } : null;
+    toque = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, uy: e.touches[0].clientY, t: performance.now(), preso, rolou: false, varinha: quadros.classList.contains("com-varinha") } : null;
   }, { passive: true, capture: true });
   addEventListener("touchmove", (e) => {
     if (!preso && !ocupado) return;
@@ -4663,7 +4663,7 @@ window.PERGUNTAS = {
     const dx = e.changedTouches[0].clientX - g.x, dy = e.changedTouches[0].clientY - g.y;
     if (Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
     // com a varinha acesa, arrastar leva a luz; só um deslize rápido passa de seção
-    if (indice === 0 && quadros.classList.contains("com-varinha") && performance.now() - g.t > 320) return;
+    if (indice === 0 && g.varinha && (performance.now() - g.t > 320 || !quadros.classList.contains("com-varinha"))) return;
     passo(dy < 0 ? 1 : -1);
   }, { passive: true, capture: true });
 

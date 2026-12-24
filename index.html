@@ -19,6 +19,33 @@
     addEventListener("beforeunload", () => scrollTo(0, 0));
   </script>
   <script>if (/[?&]topo=b/.test(location.search)) document.documentElement.dataset.topo = "b";</script>
+  <!-- Google Analytics (mesma propriedade do portfólio). Só mede no endereço oficial. -->
+  <script>
+    (function () {
+      if (location.hostname !== 'hugobatalhoti.com.br') return;
+      var id = 'G-KNQWL0E1HF', s = document.createElement('script');
+      s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id; document.head.appendChild(s);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { dataLayer.push(arguments); };
+      gtag('js', new Date());
+      gtag('config', id);
+      var mapa = [
+        ['.topo .marca', 'carta_menu_carta'], ['.topo .atalho-jornal', 'carta_menu_jornal'],
+        ['.topo a[href="#selecao"]', 'carta_menu_casa'], ['.topo a[href="#contagem"]', 'carta_menu_estreia'],
+        ['.pular', 'carta_ir_jornal'], ['[data-retrato]', 'carta_retrato'], ['.acender', 'carta_lumos'],
+        ['.chapeu-quadro button', 'carta_chapeu'], ['.lembrancas a, .lembrancas button', 'carta_resultado'],
+        ['a[href*="hbomax.com"]', 'carta_hbo'], ['a.acao[href="#selecao"]', 'carta_descobrir_casa'],
+        ['a.seguir', 'carta_instagram'], ['.autoria a', 'carta_portfolio']
+      ];
+      // na captura: lê o botão antes de o próprio clique trocar o conteúdo
+      document.addEventListener('click', function (e) {
+        if (!e.isTrusted) return;
+        for (var i = 0; i < mapa.length; i++) {
+          if (e.target.closest(mapa[i][0])) { gtag('event', 'clique_' + mapa[i][1]); return; }
+        }
+      }, true);
+    })();
+  </script>
 </head>
 <body>
   <div class="espera" role="status">
